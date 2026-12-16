@@ -9,7 +9,7 @@ create table private.owners (
 );
 create table private.orders (
   id uuid primary key,
-  receipt_hash  text not null,
+  receipt_hash text not null,
   customer_id uuid references auth.users(id),
   seat text not null,
   pickup_time text not null,
