@@ -153,6 +153,19 @@ export function isItemSoldOut(item) {
   return Boolean(item) && item.isAvailable === false;
 }
 
+// 套餐內含品項只要有一項售完或下架，整份套餐就視為售完不可點。
+export function isComboAvailable(combo, menuItems) {
+  if (!isItemAvailable(combo)) return false;
+  const includes = Array.isArray(combo?.includes) ? combo.includes : [];
+  if (includes.length === 0) return true;
+  const base = (Array.isArray(menuItems) ? menuItems : [])
+    .filter((item) => item && item.category !== 'combo');
+  return includes.every((name) => {
+    const item = base.find((entry) => entry.name === name);
+    return !item || isItemAvailable(item);
+  });
+}
+
 // 合併套餐與店家菜單：若套餐 id 與店家品項衝突，替套餐配置另一個未使用的 id，兩者都保留。
 export function mergeCombos(items) {
   const base = Array.isArray(items) ? items : [];

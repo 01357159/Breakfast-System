@@ -1,19 +1,31 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { getMenu, MENU_CATEGORIES, COMBO_CATEGORY, isItemSoldOut, isItemAvailable, mergeCombos, getMenuImageFallback, isPlaceholderImage } from '../../data/menuData';
+import { getMenu, MENU_CATEGORIES, COMBO_CATEGORY, isItemAvailable, isComboAvailable, mergeCombos, getMenuImageFallback, isPlaceholderImage } from '../../data/menuData';
 import { getRemoteMenu } from '../../data/menuService';
-import { addRecentOrders, buildRestoreCart, restoreCartTarget } from '../../data/orderHistory';
+import { buildRestoreCart, restoreCartTarget } from '../../data/orderHistory';
 import { submitCombinedOrders } from '../../data/guestCheckout';
 import { parseFlavorOptions, cartItemKey, parseCartItemKey, itemDisplayName, findMenuItemByKey } from '../../data/menuOptions';
 import { buildCustomerQuery } from '../../data/customerNav';
 import CartModal from './CartModal';
-import { customerOrders, placeOrder, cancelGuestOrder, getActiveOrderCount, getQueueAhead, statusLabel, createOrderId } from '../../data/orderService';
+import { placeOrder, cancelGuestOrder, getActiveOrderCount, getQueueAhead, statusLabel, createOrderId } from '../../data/orderService';
 import { fetchPickupSchedule, findNextAvailableSlot } from '../../data/pickupService';
-import { ORDER_TYPE, ORDER_MODE, TAKEOUT_SEAT, normalizeOrderType, normalizeMode, orderTypeLabel } from '../../data/orderTypes';
-import { supabase } from '../../lib/supabase';
+import { ORDER_TYPE, ORDER_MODE, TAKEOUT_SEAT, normalizeOrderType, normalizeMode, orderTypeLabel, isPaidOrder } from '../../data/orderTypes';
+import { supabase, rpc } from '../../lib/supabase';
 import { useAuth } from '../../auth/authContext';
-import { baseLikeCount, readLikedKeys, writeLikedKeys } from '../../utils/likes';
+import { useCustomerOrders } from './customerOrderContext';
+import { useLikes } from '../../utils/useLikes';
+import { averageRating, latestReviews } from '../../reviews/reviewSummary';
+import categoryOmeletImage from '../../assets/menu/egg-pancake.jpg';
+import categoryToastImage from '../../assets/menu/toast.jpg';
+import categoryBurgerImage from '../../assets/menu/burger.jpg';
 import './css/Menu.css';
+
+// 沒有實際圖片（或仍是 placeholder）的分類，改用實拍餐點照；其餘分類維持 emoji/色塊。
+const CATEGORY_DEFAULT_IMAGES = {
+  omelet: categoryOmeletImage,
+  toast: categoryToastImage,
+  burger: categoryBurgerImage,
+};
 
 // 超值套餐只合併到顧客端選單，不改動 getMenu() 輸出。
 const CUSTOMER_CATEGORIES = [COMBO_CATEGORY, ...MENU_CATEGORIES];
@@ -26,7 +38,7 @@ function unavailableCartNames(cartMap, menuItems) {
   const names = Object.entries(cartMap || {})
     .filter(([, qty]) => Number(qty) > 0)
     .map(([key]) => { const { id, flavor } = parseCartItemKey(key); return { item: menuItems.find(i => i.id === id), flavor }; })
-    .filter(({ item }) => item && !isItemAvailable(item))
+    .filter(({ item }) => item && (!isItemAvailable(item) || (item.category === 'combo' && !isComboAvailable(item, menuItems))))
     .map(({ item, flavor }) => itemDisplayName(item.name, flavor));
   return [...new Set(names)];
 }
@@ -70,51 +82,17 @@ function memberRefSuffix(user) {
   return String(phone).replace(/\D/g, '').slice(-3);
 }
 
-const NOTIFY_KEY = 'breakfast_notify_enabled';
-
-function readNotifyPref() {
-  try { return localStorage.getItem(NOTIFY_KEY) !== 'off'; } catch { return true; }
-}
-
-// 以 Web Audio API 合成短提示音，不依賴外部音檔；不支援時安靜略過。
-function playNotifySound() {
-  try {
-    const AudioCtx = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.4);
-    osc.onended = () => { try { ctx.close(); } catch { /* 關閉失敗不影響流程 */ } };
-  } catch { /* 瀏覽器不允許音訊時忽略提示音 */ }
-}
-
-function notifyOrderUpdate(order) {
-  const statusText = statusLabel(order.status);
-  playNotifySound();
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  try {
-    new Notification(`訂單 #${order.orderId} 狀態更新`, { body: `最新狀態：${statusText}` });
-  } catch { /* 部分行動瀏覽器不支援 Notification 建構子 */ }
-}
-
-// 付款狀態以後端欄位為主，未提供時視為現場付款（未付款）。
-function isPaidOrder(order) {
-  const value = order?.paymentStatus;
-  return value === true || String(value || '').toLowerCase() === 'paid';
-}
-
 export default function Menu() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const auth = useAuth();
+  const {
+    orders: myOrders,
+    refresh: refreshContextOrders,
+    notifyEnabled,
+    toggleNotify,
+    setPickupRefOverride,
+  } = useCustomerOrders();
 
   const orderType = normalizeOrderType(searchParams.get('type') || searchParams.get('mode'));
   const mode = normalizeMode(searchParams.get('mode'), orderType);
@@ -148,7 +126,6 @@ export default function Menu() {
   const [scheduleError, setScheduleError] = useState('');
 
   const [isStatusOpen, setIsStatusOpen] = useState(false);
-  const [myOrders, setMyOrders] = useState([]);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [orderActionBusy, setOrderActionBusy] = useState(false);
   // 訂單隊伍過長提醒視窗
@@ -156,12 +133,10 @@ export default function Menu() {
   const [recommendedSlot, setRecommendedSlot] = useState(null);
   // 訂單狀態彈窗目前檢視的訂單（多筆進行中訂單切換）
   const [selectedOrderId, setSelectedOrderId] = useState('');
-  // 通知／提示音開關（預設開啟）與前一次輪詢到的訂單狀態
-  const [notifyEnabled, setNotifyEnabled] = useState(readNotifyPref);
-  const notifyRef = useRef(notifyEnabled);
-  const prevStatusRef = useRef(new Map());
-  // 按讚狀態存在 localStorage，僅影響本機顯示
-  const [likes, setLikes] = useState(readLikedKeys);
+  const [reviews, setReviews] = useState([]);
+  const { likes, counts: likeCounts, toggle: toggleLike } = useLikes(
+    menuItems.map((item) => `menu:${item.id}`),
+  );
 
   // 暫存等待確認的結帳參數（隊伍過長提醒用）
   const [pendingCheckout, setPendingCheckout] = useState(null);
@@ -199,6 +174,22 @@ export default function Menu() {
 
   const memberRef = memberRefSuffix(auth.user);
   const effectivePickupRef = pickupRefDirty ? pickupRef : (pickupRef || memberRef);
+
+  // 菜單頁的評價摘要：公開可讀，失敗時靜默隱藏。
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let alive = true;
+    rpc('list_reviews')
+      .then((data) => { if (alive) setReviews(Array.isArray(data) ? data : []); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  // 顧客在購物車輸入的取餐識別也要讓上層通知輪詢看得到。
+  useEffect(() => {
+    setPickupRefOverride(isTakeout ? effectivePickupRef.trim() : null);
+    return () => setPickupRefOverride(null);
+  }, [setPickupRefOverride, isTakeout, effectivePickupRef]);
 
   // 菜單更新時同步整理兩個購物車，避免留下已不存在的品項
   function applyMenu(items) {
@@ -401,8 +392,9 @@ export default function Menu() {
   const handleIncrease = (itemKey) => {
     const key = String(itemKey);
     const target = findMenuItemByKey(menuItems, key);
-    // 項目六：今日售完或已下架的品項不可新增到購物車
-    if (!target || target.available === false || isItemSoldOut(target)) return;
+    // 項目六：今日售完或已下架的品項不可新增到購物車；套餐內含品項售完亦不可點。
+    if (!target || !isItemAvailable(target)) return;
+    if (target.category === 'combo' && !isComboAvailable(target, menuItems)) return;
     setActiveCart(prev => ({
       ...prev,
       [key]: Math.min(99, (prev[key] || 0) + 1)
@@ -411,7 +403,7 @@ export default function Menu() {
 
   // 多口味品項：選好口味後以 id::口味 加入購物車。
   const handlePickFlavor = (item, flavor) => {
-    if (!item || item.available === false || isItemSoldOut(item)) return;
+    if (!item || !isItemAvailable(item)) return;
     handleIncrease(cartItemKey(item.id, flavor));
     setFlavorPickerItem(null);
   };
@@ -482,7 +474,8 @@ export default function Menu() {
   // 只計入仍存在且可供應（未售完／未下架）的品項，避免金額與送出內容出現幽靈或售完品項。
   const isOrderableEntry = ([key]) => {
     const item = findMenuItemByKey(menuItems, key);
-    return Boolean(item) && isItemAvailable(item);
+    return Boolean(item) && isItemAvailable(item)
+      && (item.category !== 'combo' || isComboAvailable(item, menuItems));
   };
   const cartEntries = Object.entries(activeCart).filter(isOrderableEntry);
   const totalCount = cartEntries.reduce((sum, [, qty]) => sum + qty, 0);
@@ -513,24 +506,8 @@ export default function Menu() {
     (item.description || '').toLowerCase().includes(query)
   ));
 
-  // 比對前後兩次訂單狀態，有變更且通知開關開啟時發送通知與提示音。
-  const recordOrders = useCallback((next) => {
-    const previous = prevStatusRef.current;
-    next.forEach((order) => {
-      const before = previous.get(order.orderId);
-      if (before && before !== order.status && notifyRef.current) {
-        notifyOrderUpdate(order);
-      }
-      previous.set(order.orderId, order.status);
-    });
-    // 項目五：同步保存近期已完成訂單，供首頁「再點一次」使用
-    addRecentOrders(next);
-    setMyOrders(next);
-  }, []);
-
   const refreshOrders = async () => {
-    const next = await customerOrders(seatNumber, isTakeout ? effectivePickupRef.trim() : undefined);
-    recordOrders(next);
+    const next = await refreshContextOrders();
     // 前方訂單數不含自己的訂單（內用與外帶一起算）
     setQueueInfo(await getQueueAhead({ excludeIds: next.map(order => order.orderId) }));
   };
@@ -541,25 +518,6 @@ export default function Menu() {
     try { await refreshOrders(); }
     catch (error) { setOrderError(error.message); }
   };
-
-  // 訂單狀態輪詢不依賴彈窗是否開啟，顧客在菜單頁也能收到狀態變更提醒。
-  useEffect(() => {
-    let alive = true;
-    let running = false;
-    const timer = setInterval(async () => {
-      if (running || document.hidden) return;
-      running = true;
-      try {
-        const next = await customerOrders(seatNumber, isTakeout ? effectivePickupRef.trim() : undefined);
-        if (alive) { recordOrders(next); setOrderError(''); }
-      } catch (error) { if (alive && isStatusOpen) setOrderError(error.message); }
-      finally { running = false; }
-    }, 5000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [recordOrders, isStatusOpen, seatNumber, isTakeout, effectivePickupRef]);
 
   const handleCancelOrder = async (order) => {
     if (orderActionBusy) return;
@@ -632,40 +590,21 @@ export default function Menu() {
     setOrderActionBusy(false);
   };
 
-  const handleToggleNotify = () => {
-    const next = !notifyRef.current;
-    notifyRef.current = next;
-    setNotifyEnabled(next);
-    try { localStorage.setItem(NOTIFY_KEY, next ? 'on' : 'off'); } catch { /* 無法儲存仍套用本次設定 */ }
-    if (next && typeof Notification !== 'undefined') {
-      try {
-        const pending = Notification.requestPermission();
-        if (pending && pending.catch) pending.catch(() => {});
-      } catch { /* 舊瀏覽器不支援 Promise 版本時忽略 */ }
-    }
+  const likeLabel = (key, name) => {
+    const liked = Boolean(likes[key]);
+    const count = likeCounts[key] ?? (liked ? 1 : 0);
+    return (
+      <button
+        type="button"
+        className={`menu-like-btn ${liked ? 'liked' : ''}`}
+        onClick={() => toggleLike(key)}
+        aria-pressed={liked}
+        aria-label={liked ? `取消按讚 ${name}` : `按讚 ${name}`}
+      >
+        {liked ? '❤️' : '🤍'} {count}
+      </button>
+    );
   };
-
-  const toggleLike = (key) => {
-    setLikes((prev) => {
-      const next = { ...prev };
-      if (next[key]) delete next[key];
-      else next[key] = true;
-      writeLikedKeys(next);
-      return next;
-    });
-  };
-
-  const likeLabel = (key, name) => (
-    <button
-      type="button"
-      className={`menu-like-btn ${likes[key] ? 'liked' : ''}`}
-      onClick={() => toggleLike(key)}
-      aria-pressed={Boolean(likes[key])}
-      aria-label={likes[key] ? `取消按讚 ${name}` : `按讚 ${name}`}
-    >
-      {likes[key] ? '❤️' : '🤍'} {baseLikeCount(key) + (likes[key] ? 1 : 0)}
-    </button>
-  );
 
   // 保留目前的 mode/tableId/seat/type/ref，Home → Menu → Reviews → Menu 往返不遺失。
   const navParams = buildCustomerQuery(searchParams);
@@ -675,6 +614,8 @@ export default function Menu() {
     if (!navParams.get('seat')) navParams.set('seat', seatParam);
     if (!navParams.get('tableId')) navParams.set('tableId', seatParam);
   }
+  const reviewAverage = averageRating(reviews);
+  const topReviews = latestReviews(reviews, 2);
 
   const handleBackHome = () => {
     navigate(`/customer?${navParams.toString()}`);
@@ -997,6 +938,35 @@ export default function Menu() {
         ))}
       </div>
 
+      {/* 評價摘要：有評論才顯示，點擊前往完整評價頁 */}
+      {reviewAverage !== null && (
+        <button
+          type="button"
+          className="menu-review-summary"
+          onClick={() => navigate(`/customer/reviews?${navParams.toString()}`)}
+          aria-label={`查看全部評價，平均 ${reviewAverage.toFixed(1)} 分，共 ${reviews.length} 則`}
+        >
+          <span className="menu-review-summary-head">
+            <span className="menu-review-score">{reviewAverage.toFixed(1)}<small> / 5</small></span>
+            <span className="menu-review-stars" aria-hidden="true">{'★'.repeat(Math.round(reviewAverage))}</span>
+            <span className="menu-review-count">{reviews.length} 則評論</span>
+            <span className="menu-review-more">查看全部 ›</span>
+          </span>
+          {topReviews.map(review => (
+            <span key={review.id} className="menu-review-item">
+              <span className="menu-review-item-head">
+                <strong>{review.display_name}</strong>
+                <span className="menu-review-item-stars" aria-label={`${review.rating} 顆星`}>{'★'.repeat(review.rating)}</span>
+              </span>
+              <span className="menu-review-item-body">{review.body}</span>
+              {review.reply?.body && (
+                <span className="menu-review-reply">店家回覆：{review.reply.body}</span>
+              )}
+            </span>
+          ))}
+        </button>
+      )}
+
       {/* 3. 菜單列表區 */}
       <div className="menu-scroll-area" ref={scrollRef} onScroll={handleMenuScroll}>
         {menuLoadError && (
@@ -1028,9 +998,12 @@ export default function Menu() {
                     const qty = Object.entries(activeCart)
                       .filter(([key]) => parseCartItemKey(key).id === item.id)
                       .reduce((sum, [, count]) => sum + Number(count || 0), 0);
-                    const soldOut = isItemSoldOut(item) || item.available === false;
+                    const soldOut = !isItemAvailable(item)
+                      || (item.category === 'combo' && !isComboAvailable(item, menuItems));
                     const tags = Array.isArray(item.tags) ? item.tags : [];
-                    const imageSrc = isPlaceholderImage(item.image) || brokenImages[item.id] ? '' : item.image;
+                    const imageSrc = brokenImages[item.id]
+                      ? ''
+                      : (isPlaceholderImage(item.image) ? (CATEGORY_DEFAULT_IMAGES[item.category] || '') : item.image);
                     const fallback = getMenuImageFallback(item.category);
                     return (
                       <div key={item.id} className={`menu-item-card ${soldOut ? 'sold-out' : ''}`}>
@@ -1349,7 +1322,7 @@ export default function Menu() {
                 <button
                   type="button"
                   className={`menu-status-check-btn ${notifyEnabled ? 'active' : ''}`}
-                  onClick={handleToggleNotify}
+                  onClick={toggleNotify}
                   aria-pressed={notifyEnabled}
                 >
                   {notifyEnabled ? '🔔 通知開' : '🔕 通知關'}
@@ -1470,7 +1443,7 @@ export default function Menu() {
                           type="button"
                           className="order-action-btn"
                           disabled={orderActionBusy}
-                          onClick={() => handleModifyOrder(order) /* eslint-disable-line react-hooks/refs */}
+                          onClick={() => handleModifyOrder(order)}
                         >
                           ✏️ 修改內容
                         </button>

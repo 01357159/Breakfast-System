@@ -30,6 +30,8 @@ create table private.orders (
   pickup_no text,
   refund_status text not null default 'NOT_REQUIRED'
     check(refund_status in ('NOT_REQUIRED','PENDING','SUCCESS','FAILED','MANUAL')),
+  payment_status text not null default 'UNPAID'
+    check(payment_status in ('UNPAID','PAID')),
   created_at timestamptz not null default now()
 );
 create index orders_customer_idx on private.orders(customer_id);
@@ -57,13 +59,20 @@ create table private.menu_document (
   items jsonb not null default '[]'::jsonb check (jsonb_typeof(items) = 'array'),
   updated_at timestamptz not null default now()
 );
+create table private.likes (
+  target_key text not null check(length(trim(target_key)) between 1 and 100),
+  client_id uuid not null,
+  created_at timestamptz not null default now(),
+  primary key (target_key, client_id)
+);
 alter table private.owners enable row level security;
 alter table private.orders enable row level security;
 alter table private.reviews enable row level security;
 alter table private.replies enable row level security;
 alter table private.menu_document enable row level security;
+alter table private.likes enable row level security;
 revoke all on private.owners, private.orders, private.reviews, private.replies from public, anon, authenticated;
-revoke all on private.menu_document from public, anon, authenticated;
+revoke all on private.menu_document, private.likes from public, anon, authenticated;
 
 -- Privileged implementation functions live outside the exposed API schema.
 -- Each checks its own caller; public wrappers are SECURITY INVOKER.
@@ -89,6 +98,7 @@ language sql stable set search_path = '' as $$
     'parentOrderId',o.parent_order_id,'items',o.items,'totalPrice',o.total,
     'orderType',o.order_type,'pickupType',o.pickup_type,'pickupRef',o.pickup_ref,
     'pickupTime',o.pickup_time,'pickupNo',o.pickup_no,'refundStatus',o.refund_status,
+    'paymentStatus',o.payment_status,
     'status',o.status,'orderNote',o.order_note,
     'createdDate',to_char(o.created_at at time zone 'Asia/Taipei','YYYY-MM-DD'),
     'createdAt',to_char(o.created_at at time zone 'Asia/Taipei','HH24:MI')
@@ -384,6 +394,30 @@ begin
   if not found then raise exception '訂單狀態已變更，請重新整理'; end if;
 end;
 $$;
+create function private.set_payment_status(p_id uuid,p_status text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_owner() then raise exception '需要店家權限'; end if;
+  if p_id is null or p_status is null or p_status not in ('UNPAID','PAID') then
+    raise exception '付款狀態無效';
+  end if;
+  update private.orders set payment_status = p_status where id = p_id;
+  if not found then raise exception '找不到訂單'; end if;
+end;
+$$;
+create function private.my_orders() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare uid uuid := private.require_customer();
+begin
+  return coalesce((
+    select jsonb_agg(private.order_json(o) order by o.created_at desc)
+    from (
+      select * from private.orders where customer_id = uid
+      order by created_at desc limit 100
+    ) o
+  ), '[]'::jsonb);
+end;
+$$;
 create function private.claim_order(p_id uuid,p_receipt text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare uid uuid := private.require_customer();
@@ -445,6 +479,35 @@ begin
     on conflict(review_id) do update set body=excluded.body,owner_id=excluded.owner_id,updated_at=now();
 end;
 $$;
+create function private.toggle_like(p_target_key text,p_client_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare liked boolean; total integer;
+begin
+  if p_target_key is null or length(trim(p_target_key)) not between 1 and 100 or p_client_id is null then
+    raise exception '按讚資料無效';
+  end if;
+  delete from private.likes where target_key = p_target_key and client_id = p_client_id;
+  if found then
+    liked := false;
+  else
+    insert into private.likes(target_key, client_id) values (p_target_key, p_client_id)
+      on conflict (target_key, client_id) do nothing;
+    liked := true;
+  end if;
+  select count(*) into total from private.likes where target_key = p_target_key;
+  return jsonb_build_object('liked', liked, 'count', total);
+end;
+$$;
+create function private.like_counts(p_target_keys text[]) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(target_key, total), '{}'::jsonb)
+  from (
+    select target_key, count(*)::int as total
+    from private.likes
+    where target_key = any(coalesce(p_target_keys, '{}'::text[]))
+    group by target_key
+  ) counts;
+$$;
 
 -- Explicit public API: defaults do not grant execution to PUBLIC.
 create function public.is_owner() returns boolean language sql stable security invoker set search_path='' as $$ select private.is_owner(); $$;
@@ -476,6 +539,10 @@ create function public.list_reviews() returns jsonb language sql stable security
 create function public.save_review(p_order_id uuid,p_rating integer,p_body text,p_name text) returns void language sql security invoker set search_path='' as $$ select private.save_review(p_order_id,p_rating,p_body,p_name); $$;
 create function public.delete_review(p_id uuid) returns void language sql security invoker set search_path='' as $$ select private.delete_review(p_id); $$;
 create function public.reply_review(p_id uuid,p_body text) returns void language sql security invoker set search_path='' as $$ select private.reply_review(p_id,p_body); $$;
+create function public.set_payment_status(p_id uuid,p_status text) returns void language sql security invoker set search_path='' as $$ select private.set_payment_status(p_id,p_status); $$;
+create function public.my_orders() returns jsonb language sql stable security invoker set search_path='' as $$ select private.my_orders(); $$;
+create function public.toggle_like(p_target_key text,p_client_id uuid) returns jsonb language sql security invoker set search_path='' as $$ select private.toggle_like(p_target_key,p_client_id); $$;
+create function public.like_counts(p_target_keys text[]) returns jsonb language sql stable security invoker set search_path='' as $$ select private.like_counts(p_target_keys); $$;
 
 revoke all on function private.require_customer(), private.order_json(private.orders),
   private.pickup_estimate() from public, anon, authenticated;
@@ -488,11 +555,12 @@ begin
       'is_owner','submit_guest_order','guest_order','guest_orders','owner_orders','set_order_status','claim_order',
       'cancel_guest_order','update_guest_order','get_menu','save_menu',
       'my_review_orders','list_reviews','save_review','delete_review','reply_review','pickup_schedule',
-      'queue_ahead','active_order_count','takeout_queue_ahead')
+      'queue_ahead','active_order_count','takeout_queue_ahead',
+      'my_orders','set_payment_status','toggle_like','like_counts')
   loop
     execute format('revoke all on function %s from public, anon, authenticated',f.signature);
     execute format('grant execute on function %s to authenticated',f.signature);
-    if split_part(f.signature::text,'(',1) ~ '(submit_guest_order|guest_orders|guest_order|cancel_guest_order|update_guest_order|list_reviews|pickup_schedule|queue_ahead|active_order_count|takeout_queue_ahead|get_menu)$' then
+    if split_part(f.signature::text,'(',1) ~ '(submit_guest_order|guest_orders|guest_order|cancel_guest_order|update_guest_order|list_reviews|pickup_schedule|queue_ahead|active_order_count|takeout_queue_ahead|get_menu|toggle_like|like_counts)$' then
       execute format('grant execute on function %s to anon',f.signature);
     end if;
   end loop;

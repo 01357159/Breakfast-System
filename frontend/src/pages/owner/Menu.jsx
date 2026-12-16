@@ -14,6 +14,7 @@ export default function Menu({
   resetForm,
   handleEditMenu,
   handleToggleMenu,
+  handleToggleSoldOut,
 }) {
   const [imageError, setImageError] = useState('');
 
@@ -163,7 +164,9 @@ export default function Menu({
               <strong>{item.name}</strong>
               <span>NT$ {item.price}</span>
               <span>
-                {item.available === false ? '目前已下架' : '供應中'}
+                {item.available === false
+                  ? '已下架'
+                  : item.isAvailable === false ? '今日售完' : '供應中'}
               </span>
             </div>
 
@@ -180,6 +183,13 @@ export default function Menu({
                 onClick={() => handleToggleMenu(item.id)}
               >
                 {item.available === false ? '重新上架' : '下架'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleToggleSoldOut(item.id)}
+              >
+                {item.isAvailable === false ? '恢復供應' : '今日售完'}
               </button>
             </div>
           </article>

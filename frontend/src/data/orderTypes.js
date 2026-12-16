@@ -27,6 +27,24 @@ export const ORDER_STATUS = {
 // 內用以外帶時，資料庫既有的 seat 欄位改用固定值，避免破壞舊資料結構。
 export const TAKEOUT_SEAT = '外帶';
 
+export function statusLabel(status) {
+  const map = {
+    [ORDER_STATUS.PENDING]: '等待接單',
+    [ORDER_STATUS.ACCEPTED]: '已接單',
+    [ORDER_STATUS.MAKING]: '製作中',
+    [ORDER_STATUS.DONE]: '已完成',
+    [ORDER_STATUS.REJECTED]: '已婉拒',
+    [ORDER_STATUS.CANCELLED]: '已取消',
+    pending: '等待接單',
+    accepted: '製作中',
+    making: '製作中',
+    completed: '已完成',
+    rejected: '已婉拒',
+    cancelled: '已取消',
+  };
+  return map[status] || status;
+}
+
 export function normalizeOrderType(value) {
   if (value === ORDER_TYPE.TAKEOUT || value === ORDER_MODE.TAKEOUT) return ORDER_TYPE.TAKEOUT;
   return ORDER_TYPE.DINE_IN;
@@ -34,6 +52,15 @@ export function normalizeOrderType(value) {
 
 export function orderTypeLabel(value) {
   return ORDER_TYPE_LABEL[normalizeOrderType(value)];
+}
+
+// 付款狀態：沿用後端 UNPAID/PAID，並相容舊資料的 true / 'paid'。
+export function normalizePaymentStatus(value) {
+  return value === true || String(value ?? '').toLowerCase() === 'paid' ? 'PAID' : 'UNPAID';
+}
+
+export function isPaidOrder(order) {
+  return normalizePaymentStatus(order?.paymentStatus) === 'PAID';
 }
 
 export function normalizeMode(value, fallbackType) {

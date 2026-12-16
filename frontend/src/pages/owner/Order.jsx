@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isPaidOrder } from '../../data/orderTypes';
 import './css/Order.css';
 
 const ORDER_TABS = [
@@ -15,6 +16,7 @@ export default function Order({
   statusNames,
   busyOrder,
   updateStatus,
+  updatePayment,
 }) {
   // 目前選取的訂單分頁
   const [activeOrderTab, setActiveOrderTab] = useState('pending');
@@ -105,8 +107,21 @@ export default function Order({
             <p>
               狀態：{statusNames[order.status] || order.status}
             </p>
+            <p>
+              付款狀態：{isPaidOrder(order) ? '已付款' : '未付款'}
+            </p>
 
             <div className="order-actions">
+              <button
+                type="button"
+                disabled={busyOrder === order.orderId}
+                onClick={() =>
+                  updatePayment(order.orderId, isPaidOrder(order) ? 'UNPAID' : 'PAID')
+                }
+              >
+                {isPaidOrder(order) ? '改為未付款' : '標記已付款'}
+              </button>
+
               {order.status === 'pending' && (
                 <>
                   <button

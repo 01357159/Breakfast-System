@@ -1,6 +1,6 @@
 import { supabase, rpc } from '../lib/supabase';
 import { receiptKey, submitGuestOrder, cancelGuestOrderLocal } from './guestCheckout';
-import { ORDER_MODE, ORDER_STATUS, normalizeMode, normalizeOrderType } from './orderTypes';
+import { ORDER_MODE, normalizeMode, normalizeOrderType, normalizePaymentStatus } from './orderTypes';
 import { estimateWaitMinutes } from './pickupSlots';
 
 const ORDERS_KEY = 'breakfast_orders';
@@ -24,6 +24,7 @@ export function completeOrderModel(order) {
     status: order.status || 'pending',
     pickupNo: order.pickupNo || null,
     refundStatus: order.refundStatus || 'NOT_REQUIRED',
+    paymentStatus: normalizePaymentStatus(order.paymentStatus ?? order.payment_status),
     orderNote: order.orderNote || null,
     items: Array.isArray(order.items) ? order.items : [],
   };
@@ -33,23 +34,8 @@ export function createOrderId() {
   return `ORD-${Date.now().toString().slice(-6)}${Math.random().toString(36).slice(2, 5)}`;
 }
 
-export function statusLabel(status) {
-  const map = {
-    [ORDER_STATUS.PENDING]: '等待接單',
-    [ORDER_STATUS.ACCEPTED]: '已接單',
-    [ORDER_STATUS.MAKING]: '製作中',
-    [ORDER_STATUS.DONE]: '已完成',
-    [ORDER_STATUS.REJECTED]: '已婉拒',
-    [ORDER_STATUS.CANCELLED]: '已取消',
-    pending: '等待接單',
-    accepted: '製作中',
-    making: '製作中',
-    completed: '已完成',
-    rejected: '已婉拒',
-    cancelled: '已取消',
-  };
-  return map[status] || status;
-}
+export { statusLabel } from './orderTypes';
+export { isPaidOrder, normalizePaymentStatus } from './orderTypes';
 
 export function readLocalOrders() {
   try {
@@ -126,6 +112,27 @@ export async function cancelGuestOrder(orderId) {
 }
 
 export const ownerOrders = () => supabase ? rpc('owner_orders') : Promise.resolve(readLocalOrders());
+
+// 已登入顧客的跨裝置訂單紀錄（本機模式沒有帳號資料，回傳空陣列）。
+export async function myOrders() {
+  if (!supabase) return [];
+  const data = await rpc('my_orders');
+  return Array.isArray(data) ? data.map(completeOrderModel) : [];
+}
+
+// 店家標記付款狀態：PAID / UNPAID。
+export async function setPaymentStatus(orderId, status) {
+  const normalized = normalizePaymentStatus(status);
+  if (supabase) return rpc('set_payment_status', { p_id: orderId, p_status: normalized });
+  let updated = null;
+  writeLocalOrders(readLocalOrders().map((order) => {
+    if (order.orderId !== orderId) return order;
+    updated = { ...order, paymentStatus: normalized };
+    return updated;
+  }));
+  if (!updated) throw new Error('找不到訂單');
+  return updated;
+}
 
 // 目前進行中的訂單數量（內用＋外帶）
 export async function getActiveOrderCount() {

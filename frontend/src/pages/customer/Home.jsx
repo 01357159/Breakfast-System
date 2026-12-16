@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AuthControls from '../../auth/AuthControls';
+import { useAuth } from '../../auth/authContext';
 import { ORDER_TYPE, TAKEOUT_SEAT, normalizeOrderType } from '../../data/orderTypes';
 import { getMenu, mergeCombos } from '../../data/menuData';
 import { getRemoteMenu } from '../../data/menuService';
-import { readRecentOrders, buildReorderCart, saveReorderCart } from '../../data/orderHistory';
+import { myOrders } from '../../data/orderService';
+import { readRecentOrders, addRecentOrders, buildReorderCart, saveReorderCart } from '../../data/orderHistory';
 import { buildCustomerQuery, homeCustomerQuery } from '../../data/customerNav';
 import './css/Home.css';
 
@@ -19,7 +21,21 @@ async function loadMenuForReorder() {
 export default function Home() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [recentOrders] = useState(readRecentOrders);
+  const auth = useAuth();
+  const [recentOrders, setRecentOrders] = useState(readRecentOrders);
+
+  // 已登入顧客抓取雲端已完成訂單，讓最近訂單在換裝置後也能顯示。
+  const authUser = auth?.user || null;
+  const authIsOwner = Boolean(auth?.isOwner);
+  const authError = auth?.error || '';
+  useEffect(() => {
+    if (!authUser || authIsOwner || authError) return undefined;
+    let alive = true;
+    myOrders()
+      .then((list) => { if (alive) setRecentOrders(addRecentOrders(list)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [authUser, authIsOwner, authError]);
 
   // QR Code 會帶入 mode（桌邊碼為 dine-in、外帶碼為 takeout），此時不再顯示選單讓顧客自行切換
   const qrMode = searchParams.get('mode') || searchParams.get('type');

@@ -1052,9 +1052,118 @@
   background-color: #ffedd5;
 }
 
+/* ==========================================================
+   11. 菜單頁評價摘要
+   ========================================================== */
+.menu-review-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  border: 0;
+  border-bottom: 1px solid #f1f5f9;
+  background-color: #fffbeb;
+  color: #475569;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.menu-review-summary:hover {
+  background-color: #fef3c7;
+}
+
+.menu-review-summary-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.menu-review-score {
+  font-size: 15px;
+  font-weight: bold;
+  color: #b45309;
+  white-space: nowrap;
+}
+
+.menu-review-score small {
+  font-size: 11px;
+  font-weight: normal;
+  color: #94a3b8;
+}
+
+.menu-review-stars,
+.menu-review-item-stars {
+  color: #f59e0b;
+  font-size: 12px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.menu-review-count {
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.menu-review-more {
+  margin-left: auto;
+  color: #2563eb;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.menu-review-item {
+  display: block;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow: hidden;
+}
+
+.menu-review-item-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  max-width: 100%;
+}
+
+.menu-review-item-head strong {
+  color: #334155;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-review-item-body,
+.menu-review-reply {
+  display: block;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-review-reply {
+  color: #9a3412;
+}
+
 @media screen and (max-width: 640px) {
   .menu-header {
     padding: 12px 14px;
+  }
+
+  .menu-review-summary {
+    padding: 8px 12px;
   }
 
   .menu-scroll-area {

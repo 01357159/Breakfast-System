@@ -1,5 +1,6 @@
 import {
   getMenu,
+  saveMenu,
   MENU_CATEGORIES,
 } from '../../data/menuData';
 
@@ -15,7 +16,7 @@ import './css/OwnerApp.css';
 import { useAuth } from '../../auth/authContext';
 import AuthControls from '../../auth/AuthControls';
 import ReviewBoard from '../../reviews/ReviewBoard';
-import { ownerOrders, setOrderStatus, readLocalOrders } from '../../data/orderService';
+import { ownerOrders, setOrderStatus, setPaymentStatus, readLocalOrders } from '../../data/orderService';
 import { orderTypeLabel } from '../../data/orderTypes';
 import { supabase } from '../../lib/supabase';
 
@@ -129,6 +130,12 @@ function OwnerDashboard() {
     catch (error) { setOrderError(error.message); }
     finally { setBusyOrder(null); }
   }
+  async function updatePayment(orderId, status) {
+    setBusyOrder(orderId); setOrderError('');
+    try { await setPaymentStatus(orderId, status); await refreshOrders(); }
+    catch (error) { setOrderError(error.message); }
+    finally { setBusyOrder(null); }
+  }
 
   const statusNames = {
     pending: '等待接單',
@@ -229,6 +236,20 @@ function OwnerDashboard() {
       setMenuMessage(`更新失敗：${error.message}`);
     }
   }
+  async function handleToggleSoldOut(itemId) {
+    const updatedMenu = menuItems.map((item) =>
+      item.id === itemId ? { ...item, isAvailable: item.isAvailable === false } : item
+    );
+    try {
+      if (supabase) await saveRemoteMenu(updatedMenu);
+      else saveMenu(updatedMenu);
+      setMenuItems(updatedMenu);
+      setMenuMessage('餐點售完狀態已更新');
+    } catch (error) {
+      console.error('更新餐點售完狀態失敗：', error);
+      setMenuMessage(`更新失敗：${error.message}`);
+    }
+  }
   return (
     <main className="owner-page">
       <header className="owner-header">
@@ -254,7 +275,7 @@ function OwnerDashboard() {
           menuMessage={menuMessage} categories={MENU_CATEGORIES}
           updateForm={updateForm} handleSaveMenu={handleSaveMenu}
           resetForm={resetForm} handleEditMenu={handleEditMenu}
-          handleToggleMenu={handleToggleMenu} />
+          handleToggleMenu={handleToggleMenu} handleToggleSoldOut={handleToggleSoldOut} />
       )}
       <Dashboard todayRevenue={todayRevenue} completedCount={completedCount} />
       {activeTab === 'orders' && (
@@ -348,7 +369,7 @@ function OwnerDashboard() {
           </section>
           <Order orders={orders} refreshOrders={refreshOrders}
             statusNames={statusNames} busyOrder={busyOrder}
-            updateStatus={updateStatus} />
+            updateStatus={updateStatus} updatePayment={updatePayment} />
         </>
       )}
       {editingId !== null && (

@@ -5,13 +5,14 @@ import { rpc } from '../lib/supabase';
 import { claimReceiptOrders } from '../data/orderService';
 import ReviewForm from './ReviewForm';
 import { getReviewComposerState } from './reviewComposerState';
-import { baseLikeCount, readLikedKeys, writeLikedKeys } from '../utils/likes';
+import { useLikes } from '../utils/useLikes';
 import './Reviews.css';
 
-function LikeButton({ likeKey, likes, onToggle }) {
+function LikeButton({ likeKey, likes, counts, onToggle }) {
   const liked = Boolean(likes[likeKey]);
+  const count = counts[likeKey] ?? (liked ? 1 : 0);
   return <button type="button" className={`review-like-btn ${liked ? 'liked' : ''}`} onClick={() => onToggle(likeKey)} aria-pressed={liked} aria-label={liked ? '取消按讚這則評論' : '按讚這則評論'}>
-    {liked ? '❤️' : '🤍'} {baseLikeCount(likeKey) + (liked ? 1 : 0)}
+    {liked ? '❤️' : '🤍'} {count}
   </button>;
 }
 
@@ -53,7 +54,9 @@ export default function ReviewBoard({ owner = false }) {
   const [composerOpen, setComposerOpen] = useState(false);
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('newest');
-  const [likes, setLikes] = useState(readLikedKeys);
+  const { likes, counts: likeCounts, toggle: toggleLike } = useLikes(
+    reviews.map((review) => `review:${review.id}`),
+  );
   const customer = !!auth.user && !auth.isOwner && !auth.error;
 
   useEffect(() => {
@@ -111,16 +114,6 @@ export default function ReviewBoard({ owner = false }) {
       if (sort === 'low') return a.rating - b.rating || new Date(b.created_at) - new Date(a.created_at);
       return new Date(b.created_at) - new Date(a.created_at);
     });
-
-  function toggleLike(key) {
-    setLikes((prev) => {
-      const next = { ...prev };
-      if (next[key]) delete next[key];
-      else next[key] = true;
-      writeLikedKeys(next);
-      return next;
-    });
-  }
 
   function startReview() {
     if (!composer.canWrite) {
@@ -188,7 +181,7 @@ export default function ReviewBoard({ owner = false }) {
           <p className="review-stars" aria-label={`${review.rating} 顆星，滿分 5 顆星`}>{'★'.repeat(review.rating)}<span>{'☆'.repeat(5-review.rating)}</span></p>
           {editing === review.id ? <ReviewForm initial={review} onSave={form => save(ownOrders.get(review.id).orderId,form)} onCancel={() => setEditing(null)} /> : <p className="review-body">{review.body}</p>}
           {review.updated_at !== review.created_at && <small className="review-hint">已編輯</small>}
-          <div className="review-like-row"><LikeButton likeKey={`review:${review.id}`} likes={likes} onToggle={toggleLike} /></div>
+          <div className="review-like-row"><LikeButton likeKey={`review:${review.id}`} likes={likes} counts={likeCounts} onToggle={toggleLike} /></div>
           {!owner && customer && ownOrders.has(review.id) && editing !== review.id && <div className="review-actions">
             <button className="secondary" type="button" disabled={!!editing || !!selectedOrder} onClick={() => setEditing(review.id)}>編輯</button>
             <button className="danger" type="button" onClick={() => setDeleting(review.id)}>刪除</button>
