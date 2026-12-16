@@ -20,6 +20,11 @@ export default function AuthControls({ owner = false, compact = false }) {
         : compact ? '👤 會員登入'
         : owner ? '使用 Google 登入店家後台' : '使用 Google 登入以撰寫評論'}
     </button>
+    {!auth.configured && !owner && (
+      <p className="auth-offline-note" role="status">
+        目前為本機展示模式，未連線雲端服務，Google 登入與評論暫不開放。
+      </p>
+    )}
     {(error || auth.error) && <p role="alert">{error || auth.error}</p>}
   </div>;
 }

@@ -1,11 +1,13 @@
 import { supabase, rpc } from '../lib/supabase';
 import { readLocalOrders } from './orderService';
+import { PREP_MINUTES, MINUTES_PER_ORDER, estimateWaitMinutes } from './pickupSlots';
+
+export { findNextAvailableSlot } from './pickupSlots';
+export { PREP_MINUTES, MINUTES_PER_ORDER };
 
 // 外帶取餐排程規則：10 分鐘一檔、每檔 6 單、基本備餐 15 分鐘 + 每筆進行中訂單 5 分鐘。
 export const SLOT_MINUTES = 10;
 export const SLOT_CAPACITY = 6;
-export const PREP_MINUTES = 15;
-export const MINUTES_PER_ORDER = 5;
 export const FIRST_SLOT_PAGE = 6;
 export const LOW_STOCK_THRESHOLD = 2;
 
@@ -41,7 +43,8 @@ function localSchedule() {
   const scheduled = readLocalOrders().filter(order =>
     order.createdDate === today &&
     order.pickupType === 'scheduled' &&
-    order.status !== 'rejected'
+    order.status !== 'rejected' &&
+    order.status !== 'cancelled'
   );
 
   const slots = [];
@@ -65,7 +68,15 @@ function localSchedule() {
 
 export async function fetchPickupSchedule() {
   if (!supabase) return localSchedule();
-  return rpc('pickup_schedule');
+  const schedule = await rpc('pickup_schedule');
+  const count = Number(schedule?.queueCount || 0);
+  const baseMinutes = estimateWaitMinutes(count);
+  const backendMinutes = Number(schedule?.estimatedMinutes);
+  return {
+    ...schedule,
+    // 舊版 pickup_schedule 的 estimatedMinutes 只有 5×count，補上基本備餐時間以與 estimatedReadyAt 一致。
+    estimatedMinutes: Number.isFinite(backendMinutes) && backendMinutes >= baseMinutes ? backendMinutes : baseMinutes,
+  };
 }
 
 export function isSlotSelectable(slot) {

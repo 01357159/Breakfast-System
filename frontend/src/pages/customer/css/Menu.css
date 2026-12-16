@@ -3,12 +3,15 @@
    ========================================================== */
 .menu-container {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
   background-color: #f8fafc;
   box-sizing: border-box;
   overflow: hidden;
+  overflow-x: hidden;
 }
 
 .menu-header {
@@ -21,6 +24,9 @@
   background-color: #ffffff;
   border-bottom: 1px solid #e2e8f0;
   flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .menu-header-main {
@@ -117,6 +123,9 @@
   overflow-x: auto;
   flex-shrink: 0;
   white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .menu-tabs-horizontal::-webkit-scrollbar {
@@ -149,6 +158,9 @@
 /* 搜尋列 */
 .menu-search-row {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 10px 16px 0;
   background-color: #ffffff;
   flex-shrink: 0;
@@ -199,7 +211,9 @@
    ========================================================== */
 .menu-scroll-area {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 16px;
   box-sizing: border-box;
   width: 100%;
@@ -224,12 +238,14 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media screen and (min-width: 768px) {
   .menu-items-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
   }
 }
@@ -238,12 +254,17 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   background-color: #ffffff;
   padding: 14px;
   border-radius: 14px;
   border: 1px solid #f1f5f9;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
   gap: 12px;
+  overflow: hidden;
 }
 
 .menu-item-text-group {
@@ -251,6 +272,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
 }
 
 .menu-item-name {
@@ -258,9 +280,8 @@
   font-weight: bold;
   color: #1e293b;
   margin: 0 0 4px 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .menu-item-desc {
@@ -272,12 +293,16 @@
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .menu-item-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .menu-item-price {
@@ -289,10 +314,21 @@
 .menu-item-image {
   width: 75px;
   height: 75px;
+  min-width: 75px;
+  max-width: 75px;
   border-radius: 10px;
   object-fit: cover;
   background-color: #e2e8f0;
-  flex-shrink: 0;
+  flex: 0 0 75px;
+  display: block;
+}
+
+.menu-item-image-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  line-height: 1;
 }
 
 /* ==========================================================
@@ -499,6 +535,35 @@
   font-weight: bold;
   color: #ea580c;
   text-align: right;
+}
+
+.order-status-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.order-action-btn {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #fdba74;
+  border-radius: 8px;
+  background-color: #fff7ed;
+  color: #c2410c;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.order-action-btn.danger {
+  border-color: #fecaca;
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.order-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* ==========================================================
@@ -726,4 +791,282 @@
   background: #fff7ed;
   color: #9a3412;
   font-size: 13px;
+}
+/* ==========================================================
+   8. 按讚、訂單切換頁籤、付款狀態與替代時段推薦
+   ========================================================== */
+.menu-item-row {
+  gap: 8px;
+}
+
+.menu-like-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background-color: #ffffff;
+  color: #64748b;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.menu-like-btn.liked {
+  border-color: #fecdd3;
+  background-color: #fff1f2;
+  color: #be123c;
+}
+
+.order-status-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.order-status-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px 0;
+}
+
+.order-status-tab {
+  padding: 6px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background-color: #ffffff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.order-status-tab.active {
+  border-color: #fdba74;
+  background-color: #fff7ed;
+  color: #c2410c;
+}
+
+.order-status-line {
+  flex-wrap: wrap;
+}
+
+.order-payment-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.order-payment-tag.paid {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.order-payment-tag.unpaid {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.queue-warning-suggest {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background-color: #fff7ed;
+  border: 1px solid #fdba74;
+}
+
+.queue-warning-suggest p {
+  margin: 0 0 8px;
+  color: #9a3412;
+  font-size: 14px;
+}
+
+.queue-suggest-btn {
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background-color: #f97316;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.queue-suggest-btn:hover {
+  opacity: 0.9;
+}
+
+/* ==========================================================
+   9. 項目四／六／九：餐點備註、標籤、售完與超值套餐
+   ========================================================== */
+.menu-item-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.menu-item-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #c2410c;
+  font-size: 10px;
+  font-weight: bold;
+}
+
+.menu-item-tag.soldout-tag {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
+}
+
+.menu-item-card.sold-out {
+  opacity: 0.6;
+  filter: grayscale(0.7);
+}
+
+.menu-item-card.sold-out .menu-item-image {
+  filter: grayscale(1);
+}
+
+.menu-item-includes {
+  margin: 0 0 8px;
+  font-size: 11px;
+  color: #9a3412;
+  overflow-wrap: anywhere;
+}
+
+.menu-item-price-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.menu-item-original-price {
+  font-size: 12px;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.menu-plus-btn.soldout,
+.menu-plus-btn:disabled {
+  width: auto;
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+  color: #64748b;
+  font-size: 11px;
+  cursor: not-allowed;
+}
+
+.menu-plus-btn.soldout:hover,
+.menu-plus-btn:disabled:hover {
+  background-color: #e2e8f0;
+  color: #64748b;
+}
+
+.order-item-note {
+  color: #9a3412;
+  font-size: 11px;
+}
+
+.order-status-note {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background-color: #fff7ed;
+  color: #9a3412;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.menu-unavailable-bar {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  background-color: #fef2f2;
+  border-top: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ==========================================================
+   10. 多口味選擇與手機單欄防護
+   ========================================================== */
+.menu-flavor-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.menu-flavor-qty {
+  font-size: 11px;
+  font-weight: bold;
+  color: #c2410c;
+  white-space: nowrap;
+}
+
+.flavor-picker-modal {
+  max-width: 380px;
+}
+
+.flavor-picker-body {
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+}
+
+.flavor-picker-item-name {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.flavor-picker-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.flavor-option-btn {
+  padding: 12px 10px;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  background-color: #fff7ed;
+  color: #9a3412;
+  font-weight: bold;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.flavor-option-btn:hover {
+  border-color: #ea580c;
+  background-color: #ffedd5;
+}
+
+@media screen and (max-width: 640px) {
+  .menu-header {
+    padding: 12px 14px;
+  }
+
+  .menu-scroll-area {
+    padding: 12px;
+  }
+
+  .menu-items-grid {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .menu-item-card {
+    width: 100%;
+  }
 }

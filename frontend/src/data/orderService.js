@@ -1,11 +1,11 @@
 import { supabase, rpc } from '../lib/supabase';
-import { receiptKey, submitGuestOrder } from './guestCheckout';
+import { receiptKey, submitGuestOrder, cancelGuestOrderLocal } from './guestCheckout';
 import { ORDER_MODE, ORDER_STATUS, normalizeMode, normalizeOrderType } from './orderTypes';
+import { estimateWaitMinutes } from './pickupSlots';
 
 const ORDERS_KEY = 'breakfast_orders';
 const PICKUP_SEQ_KEY = 'breakfast_pickup_seq';
 const ACTIVE_STATUSES = ['pending', 'accepted', 'making'];
-const ESTIMATED_MINUTES_PER_ORDER = 5;
 
 // 新舊欄位並存的訂單物件，讓既有畫面與新 model 都能運作。
 export function completeOrderModel(order) {
@@ -24,8 +24,13 @@ export function completeOrderModel(order) {
     status: order.status || 'pending',
     pickupNo: order.pickupNo || null,
     refundStatus: order.refundStatus || 'NOT_REQUIRED',
+    orderNote: order.orderNote || null,
     items: Array.isArray(order.items) ? order.items : [],
   };
+}
+
+export function createOrderId() {
+  return `ORD-${Date.now().toString().slice(-6)}${Math.random().toString(36).slice(2, 5)}`;
 }
 
 export function statusLabel(status) {
@@ -35,11 +40,13 @@ export function statusLabel(status) {
     [ORDER_STATUS.MAKING]: '製作中',
     [ORDER_STATUS.DONE]: '已完成',
     [ORDER_STATUS.REJECTED]: '已婉拒',
+    [ORDER_STATUS.CANCELLED]: '已取消',
     pending: '等待接單',
     accepted: '製作中',
     making: '製作中',
     completed: '已完成',
     rejected: '已婉拒',
+    cancelled: '已取消',
   };
   return map[status] || status;
 }
@@ -75,6 +82,11 @@ export async function placeOrder(order) {
   });
 }
 
+// 已結束的收據（完成／婉拒／取消）不再輪詢，結果存起來與進行中訂單合併。
+const TERMINAL_STATUSES = ['completed', 'rejected', 'cancelled'];
+const terminalOrders = new Map();
+const GUEST_ORDERS_BATCH = 100;
+
 export async function customerOrders(seat, pickupRef) {
   if (!supabase) {
     return readLocalOrders().filter(order => {
@@ -84,16 +96,35 @@ export async function customerOrders(seat, pickupRef) {
       return (order.pickupRef || '') === pickupRef || order.ownerSeat === seat;
     });
   }
-  const orders = await Promise.all(readReceipts().map(({ id, receipt }) => rpc('guest_order', {
-    p_id: id, p_receipt: receipt,
-  }).catch(error => {
-    // A receipt is stored before submission. An interrupted request may not have created its order.
-    if (error.message.includes('query returned no rows')) return null;
-    throw error;
-  })));
+  const receipts = readReceipts();
+  const pending = receipts.filter(({ id }) => !terminalOrders.has(id));
+  const fresh = new Map();
+  for (let i = 0; i < pending.length; i += GUEST_ORDERS_BATCH) {
+    const batch = pending.slice(i, i + GUEST_ORDERS_BATCH);
+    const data = await rpc('guest_orders', {
+      p_ids: batch.map(r => r.id),
+      p_receipts: batch.map(r => r.receipt),
+    });
+    (Array.isArray(data) ? data : []).forEach(order => {
+      if (!order?.orderId) return;
+      fresh.set(order.orderId, order);
+      if (TERMINAL_STATUSES.includes(order.status)) terminalOrders.set(order.orderId, order);
+    });
+  }
   // Receipts are appended chronologically, independent of random order UUIDs.
-  return orders.filter(Boolean).reverse();
+  return receipts
+    .map(({ id }) => fresh.get(id) || terminalOrders.get(id))
+    .filter(Boolean)
+    .reverse();
 }
+// 僅 pending 訂單可取消；Supabase 以收據驗證，本機模式直接改 localStorage。
+export async function cancelGuestOrder(orderId) {
+  if (!supabase) return cancelGuestOrderLocal({ orderId, storage: localStorage });
+  const receipt = readReceipts().find(r => r.id === orderId)?.receipt;
+  if (!receipt) throw new Error('找不到訂單收據，無法取消');
+  return rpc('cancel_guest_order', { p_id: orderId, p_receipt: receipt });
+}
+
 export const ownerOrders = () => supabase ? rpc('owner_orders') : Promise.resolve(readLocalOrders());
 
 // 目前進行中的訂單數量（內用＋外帶）
@@ -114,16 +145,19 @@ export async function getQueueAhead({ excludeIds = [] } = {}) {
       count: active.length,
       takeoutCount,
       dineInCount: active.length - takeoutCount,
-      estimatedMinutes: active.length * ESTIMATED_MINUTES_PER_ORDER,
+      estimatedMinutes: estimateWaitMinutes(active.length),
     };
   }
   const data = await rpc('queue_ahead');
   const count = Number(data?.count || 0);
+  const baseMinutes = estimateWaitMinutes(count);
+  const backendMinutes = Number(data?.estimatedMinutes);
   return {
     count,
     takeoutCount: Number(data?.takeoutCount || 0),
     dineInCount: Number(data?.dineInCount || 0),
-    estimatedMinutes: Number(data?.estimatedMinutes || count * ESTIMATED_MINUTES_PER_ORDER),
+    // 舊版 queue_ahead 只回 5×count，前端補上基本備餐時間，避免與 estimatedReadyAt 差 15 分鐘。
+    estimatedMinutes: Number.isFinite(backendMinutes) && backendMinutes >= baseMinutes ? backendMinutes : baseMinutes,
   };
 }
 

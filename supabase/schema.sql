@@ -1,4 +1,8 @@
--- Run once in a dedicated Supabase project's SQL Editor.
+-- Run once in a dedicated Supabase project's SQL Editor (fresh install).
+-- Existing projects: apply supabase/migrations/*.sql in filename order instead;
+-- this file is kept equivalent to the result of all migrations.
+-- On Supabase, the storage bucket `menu-images` is created below; other hosts without
+-- the storage schema skip that block and must create the public bucket manually.
 begin;
 create schema if not exists private;
 revoke all on schema private from public;
@@ -16,13 +20,21 @@ create table private.orders (
   order_type text not null default 'dine-in' check(order_type in ('dine-in','takeout')),
   pickup_type text not null default 'asap' check(pickup_type in ('asap','scheduled')),
   pickup_ref text check(pickup_ref is null or length(trim(pickup_ref)) between 1 and 20),
+  order_note text check(order_note is null or length(order_note) <= 100),
   items jsonb not null,
   total numeric not null check(total >= 0),
-  status text not null default 'pending' check(status in ('pending','accepted','completed','rejected')),
+  status text not null default 'pending' check(status in ('pending','accepted','making','completed','rejected','cancelled')),
+  mode text not null check(mode in ('DINE_IN','TAKEOUT')),
+  table_id text,
+  parent_order_id uuid references private.orders(id),
+  pickup_no text,
+  refund_status text not null default 'NOT_REQUIRED'
+    check(refund_status in ('NOT_REQUIRED','PENDING','SUCCESS','FAILED','MANUAL')),
   created_at timestamptz not null default now()
 );
 create index orders_customer_idx on private.orders(customer_id);
 create index orders_created_idx on private.orders(created_at desc);
+create index orders_takeout_queue_idx on private.orders(created_at) where order_type = 'takeout';
 create table private.reviews (
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null unique references private.orders(id),
@@ -40,11 +52,18 @@ create table private.replies (
   body text not null check(length(trim(body)) between 1 and 1000),
   updated_at timestamptz not null default now()
 );
+create table private.menu_document (
+  id integer primary key check (id = 1),
+  items jsonb not null default '[]'::jsonb check (jsonb_typeof(items) = 'array'),
+  updated_at timestamptz not null default now()
+);
 alter table private.owners enable row level security;
 alter table private.orders enable row level security;
 alter table private.reviews enable row level security;
 alter table private.replies enable row level security;
+alter table private.menu_document enable row level security;
 revoke all on private.owners, private.orders, private.reviews, private.replies from public, anon, authenticated;
+revoke all on private.menu_document from public, anon, authenticated;
 
 -- Privileged implementation functions live outside the exposed API schema.
 -- Each checks its own caller; public wrappers are SECURITY INVOKER.
@@ -66,18 +85,44 @@ $$;
 create function private.order_json(o private.orders) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object(
-    'orderId',o.id,'seat',o.seat,'items',o.items,'totalPrice',o.total,
+    'orderId',o.id,'seat',o.seat,'tableId',o.table_id,'mode',o.mode,
+    'parentOrderId',o.parent_order_id,'items',o.items,'totalPrice',o.total,
     'orderType',o.order_type,'pickupType',o.pickup_type,'pickupRef',o.pickup_ref,
-    'pickupTime',o.pickup_time,'status',o.status,
+    'pickupTime',o.pickup_time,'pickupNo',o.pickup_no,'refundStatus',o.refund_status,
+    'status',o.status,'orderNote',o.order_note,
     'createdDate',to_char(o.created_at at time zone 'Asia/Taipei','YYYY-MM-DD'),
     'createdAt',to_char(o.created_at at time zone 'Asia/Taipei','HH24:MI')
   );
 $$;
+-- 佇列：內用＋外帶一起計算
+create function private.queue_ahead() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with active as (
+    select order_type, count(*) as c
+    from private.orders
+    where status in ('pending', 'accepted', 'making')
+    group by order_type
+  )
+  select jsonb_build_object(
+    'count', coalesce(sum(c), 0),
+    'takeoutCount', coalesce(sum(c) filter (where order_type = 'takeout'), 0),
+    'dineInCount', coalesce(sum(c) filter (where order_type = 'dine-in'), 0),
+    'estimatedMinutes', 5 * coalesce(sum(c), 0)
+  )
+  from active;
+$$;
 -- 外帶取餐排程：固定 10 分鐘一檔、每檔 6 單，取餐識別與時段名額由後端提供。
 create function private.pickup_estimate() returns timestamptz
 language sql stable set search_path = '' as $$
-  select date_trunc('minute', now() + interval '15 min')
-    + make_interval(mins => (5 - extract(minute from now() + interval '15 min')::integer % 5) % 5);
+  with q as (
+    select 15 + 5 * count(*) as mins
+    from private.orders
+    where status in ('pending', 'accepted', 'making')
+  )
+  select date_trunc('minute', now() + make_interval(mins => (select mins from q)::int))
+    + make_interval(
+      mins => (5 - extract(minute from now() + make_interval(mins => (select mins from q)::int))::integer % 5) % 5
+    );
 $$;
 create function private.pickup_schedule() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -88,6 +133,7 @@ declare
   slot_at timestamp;
   used integer;
   slots jsonb := '[]';
+  queue jsonb := private.queue_ahead();
   capacity constant integer := 6;
 begin
   first_slot := date_trunc('minute', now_local + interval '30 min');
@@ -101,7 +147,7 @@ begin
       where o.pickup_type = 'scheduled'
         and o.pickup_time = to_char(slot_at, 'HH24:MI')
         and (o.created_at at time zone 'Asia/Taipei')::date = slot_at::date
-        and o.status <> 'rejected';
+        and o.status not in ('rejected','cancelled');
     slots := slots || jsonb_build_array(jsonb_build_object(
       'time', to_char(slot_at, 'HH24:MI'),
       'remaining', greatest(capacity - used, 0)
@@ -109,14 +155,34 @@ begin
   end loop;
   return jsonb_build_object(
     'estimatedReadyAt', to_char(estimate at time zone 'Asia/Taipei', 'HH24:MI'),
+    'queueCount', (queue->>'count')::int,
+    'takeoutCount', (queue->>'takeoutCount')::int,
+    'dineInCount', (queue->>'dineInCount')::int,
+    'estimatedMinutes', (queue->>'estimatedMinutes')::int,
     'slots', slots
   );
+end;
+$$;
+create function private.active_order_count() returns integer
+language sql stable security definer set search_path = '' as $$
+  select count(*)::int from private.orders
+  where status in ('pending', 'accepted', 'making');
+$$;
+create function private.takeout_queue_ahead() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare n integer;
+begin
+  select count(*) into n from private.orders
+    where order_type = 'takeout'
+      and status in ('pending','accepted','making');
+  return jsonb_build_object('count', n, 'estimatedMinutes', n * 5);
 end;
 $$;
 create function private.submit_guest_order(
   p_id uuid, p_receipt text, p_seat text, p_pickup text, p_items jsonb,
   p_type text default 'dine-in', p_name text default null,
-  p_mode text default 'asap', p_ref text default null
+  p_mode text default 'asap', p_ref text default null, p_parent_id uuid default null,
+  p_note text default null
 )
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -131,6 +197,7 @@ begin
     or p_type is null or p_type not in ('dine-in','takeout')
     or pickup_mode not in ('asap','scheduled')
     or (p_ref is not null and length(trim(p_ref)) > 20)
+    or (p_note is not null and length(trim(p_note)) > 100)
   then raise exception '訂單資料無效'; end if;
   if jsonb_array_length(p_items) not between 1 and 100 then raise exception '請選擇餐點'; end if;
   for item in select * from jsonb_array_elements(p_items) loop
@@ -140,17 +207,24 @@ begin
       or (item->>'qty')::numeric not between 1 and 99
       or (item->>'qty')::numeric <> trunc((item->>'qty')::numeric)
       or (item->>'price')::numeric not between 0 and 10000
+      or (item->>'note' is not null and length(trim(item->>'note')) > 50)
     then raise exception '餐點資料無效'; end if;
     total := total + (item->>'price')::numeric * (item->>'qty')::numeric;
     normalized := normalized || jsonb_build_array(jsonb_build_object(
       'id',item->'id','name',trim(item->>'name'),'price',(item->>'price')::numeric,
-      'qty',(item->>'qty')::integer,'subtotal',(item->>'price')::numeric * (item->>'qty')::numeric
+      'qty',(item->>'qty')::integer,'subtotal',(item->>'price')::numeric * (item->>'qty')::numeric,
+      'note',nullif(trim(coalesce(item->>'note','')),'')
     ));
   end loop;
   -- 重試同一個收據時直接回傳既有訂單，避免重複佔用時段名額。
   select * into o from private.orders where id = p_id
     and receipt_hash = encode(sha256(convert_to(p_receipt,'UTF8')),'hex');
   if found then return private.order_json(o); end if;
+  if p_type = 'takeout' and p_parent_id is not null then
+    if not exists (select 1 from private.orders where id = p_parent_id and order_type = 'dine-in') then
+      raise exception '找不到對應的內用主單';
+    end if;
+  end if;
   if pickup_mode = 'scheduled' then
     slot_at := (now() at time zone 'Asia/Taipei')::date + p_pickup::time;
     if slot_at <= (now() at time zone 'Asia/Taipei') then
@@ -160,17 +234,22 @@ begin
       where ord.pickup_type = 'scheduled'
         and ord.pickup_time = p_pickup
         and (ord.created_at at time zone 'Asia/Taipei')::date = slot_at::date
-        and ord.status <> 'rejected';
+        and ord.status not in ('rejected','cancelled');
     if used >= capacity then raise exception '該時段已滿，請改選'; end if;
   else
     p_pickup := to_char(private.pickup_estimate() at time zone 'Asia/Taipei','HH24:MI');
   end if;
   insert into private.orders(
-    id,receipt_hash,seat,pickup_time,order_type,pickup_type,pickup_ref,items,total
+    id,receipt_hash,seat,pickup_time,order_type,pickup_type,pickup_ref,order_note,items,total,
+    mode,table_id,parent_order_id
   )
     values(
       p_id,encode(sha256(convert_to(p_receipt,'UTF8')),'hex'),trim(p_seat),p_pickup,
-      p_type,pickup_mode,nullif(trim(coalesce(p_ref,p_name,'')),''),normalized,total
+      p_type,pickup_mode,nullif(trim(coalesce(p_ref,p_name,'')),''),
+      nullif(trim(coalesce(p_note,'')),''),normalized,total,
+      case when p_type = 'takeout' then 'TAKEOUT' else 'DINE_IN' end,
+      case when p_type = 'takeout' then null else trim(p_seat) end,
+      case when p_type = 'takeout' then p_parent_id else null end
     )
     on conflict(id) do nothing;
   select * into strict o from private.orders where id = p_id
@@ -187,6 +266,92 @@ begin
   return private.order_json(o);
 end;
 $$;
+create function private.guest_orders(p_ids uuid[], p_receipts text[]) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_ids is null or p_receipts is null
+    or cardinality(p_ids) <> cardinality(p_receipts)
+    or cardinality(p_ids) > 100
+  then raise exception '訂單資料無效'; end if;
+  return coalesce((
+    select jsonb_agg(private.order_json(o) order by array_position(p_ids, o.id))
+    from unnest(p_ids, p_receipts) as t(id, receipt)
+    join private.orders o on o.id = t.id
+      and t.receipt ~ '^[a-f0-9]{64}$'
+      and o.receipt_hash = encode(sha256(convert_to(t.receipt,'UTF8')),'hex')
+  ), '[]'::jsonb);
+end;
+$$;
+create function private.cancel_guest_order(p_id uuid,p_receipt text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare o private.orders;
+begin
+  if p_id is null or p_receipt is null or p_receipt !~ '^[a-f0-9]{64}$' then
+    raise exception '訂單資料無效';
+  end if;
+  select * into o from private.orders where id = p_id
+    and receipt_hash = encode(sha256(convert_to(p_receipt,'UTF8')),'hex')
+    for update;
+  if not found then raise exception '找不到訂單或收據無效'; end if;
+  if o.status <> 'pending' then raise exception '訂單已接單，無法取消'; end if;
+  update private.orders set status = 'cancelled' where id = p_id returning * into o;
+  return private.order_json(o);
+end;
+$$;
+create function private.update_guest_order(
+  p_id uuid, p_receipt text, p_items jsonb, p_note text default null
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  o private.orders; item jsonb; calc_total numeric := 0; normalized jsonb := '[]';
+begin
+  if p_id is null or p_receipt is null or p_receipt !~ '^[a-f0-9]{64}$'
+    or p_items is null or jsonb_typeof(p_items) <> 'array'
+    or (p_note is not null and length(trim(p_note)) > 100)
+  then raise exception '訂單資料無效'; end if;
+  if jsonb_array_length(p_items) not between 1 and 100 then raise exception '請選擇餐點'; end if;
+  for item in select * from jsonb_array_elements(p_items) loop
+    if item->>'name' is null or length(trim(item->>'name')) not between 1 and 100
+      or jsonb_typeof(item->'qty') is distinct from 'number'
+      or jsonb_typeof(item->'price') is distinct from 'number'
+      or (item->>'qty')::numeric not between 1 and 99
+      or (item->>'qty')::numeric <> trunc((item->>'qty')::numeric)
+      or (item->>'price')::numeric not between 0 and 10000
+      or (item->>'note' is not null and length(trim(item->>'note')) > 50)
+    then raise exception '餐點資料無效'; end if;
+    calc_total := calc_total + (item->>'price')::numeric * (item->>'qty')::numeric;
+    normalized := normalized || jsonb_build_array(jsonb_build_object(
+      'id',item->'id','name',trim(item->>'name'),'price',(item->>'price')::numeric,
+      'qty',(item->>'qty')::integer,'subtotal',(item->>'price')::numeric * (item->>'qty')::numeric,
+      'note',nullif(trim(coalesce(item->>'note','')),'')
+    ));
+  end loop;
+  select * into o from private.orders where id = p_id
+    and receipt_hash = encode(sha256(convert_to(p_receipt,'UTF8')),'hex')
+    for update;
+  if not found then raise exception '找不到訂單或收據無效'; end if;
+  if o.status <> 'pending' then raise exception '訂單已接單，無法取消或修改'; end if;
+  update private.orders
+    set items = normalized, total = calc_total, order_note = nullif(trim(coalesce(p_note,'')),'')
+    where id = p_id returning * into o;
+  return private.order_json(o);
+end;
+$$;
+create function private.get_menu() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select items from private.menu_document where id = 1), '[]'::jsonb);
+$$;
+create function private.save_menu(p_items jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_owner() then raise exception '需要店家權限'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 500 then
+    raise exception '菜單資料無效';
+  end if;
+  insert into private.menu_document(id, items, updated_at) values (1, p_items, now())
+    on conflict (id) do update set items = excluded.items, updated_at = now();
+end;
+$$;
 create function private.owner_orders() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -196,12 +361,26 @@ end;
 $$;
 create function private.set_order_status(p_id uuid,p_status text) returns void
 language plpgsql security definer set search_path = '' as $$
+declare next_no text;
 begin
   if not private.is_owner() then raise exception '需要店家權限'; end if;
-  update private.orders set status=p_status where id=p_id and (
-    (status='pending' and p_status in ('accepted','rejected')) or
-    (status='accepted' and p_status='completed')
-  );
+  if p_status = 'accepted' then
+    select lpad((count(*) + 1)::text, 3, '0') into next_no
+      from private.orders
+      where order_type = 'takeout' and pickup_no is not null
+        and (created_at at time zone 'Asia/Taipei')::date = (now() at time zone 'Asia/Taipei')::date;
+  end if;
+  update private.orders
+    set status = p_status,
+        pickup_no = case
+          when p_status = 'accepted' and order_type = 'takeout' and pickup_no is null then next_no
+          else pickup_no
+        end
+    where id = p_id and (
+      (status = 'pending' and p_status in ('accepted','rejected')) or
+      (status = 'accepted' and p_status in ('making','completed')) or
+      (status = 'making' and p_status = 'completed')
+    );
   if not found then raise exception '訂單狀態已變更，請重新整理'; end if;
 end;
 $$;
@@ -272,15 +451,26 @@ create function public.is_owner() returns boolean language sql stable security i
 create function public.submit_guest_order(
   p_id uuid,p_receipt text,p_seat text,p_pickup text,p_items jsonb,
   p_type text default 'dine-in',p_name text default null,
-  p_mode text default 'asap',p_ref text default null
+  p_mode text default 'asap',p_ref text default null,p_parent_id uuid default null,
+  p_note text default null
 ) returns jsonb language sql security invoker set search_path='' as $$
-  select private.submit_guest_order(p_id,p_receipt,p_seat,p_pickup,p_items,p_type,p_name,p_mode,p_ref);
+  select private.submit_guest_order(
+    p_id,p_receipt,p_seat,p_pickup,p_items,p_type,p_name,p_mode,p_ref,p_parent_id,p_note
+  );
 $$;
 create function public.pickup_schedule() returns jsonb language sql stable security invoker set search_path='' as $$ select private.pickup_schedule(); $$;
+create function public.queue_ahead() returns jsonb language sql stable security invoker set search_path='' as $$ select private.queue_ahead(); $$;
+create function public.active_order_count() returns integer language sql stable security invoker set search_path='' as $$ select private.active_order_count(); $$;
+create function public.takeout_queue_ahead() returns jsonb language sql stable security invoker set search_path='' as $$ select private.takeout_queue_ahead(); $$;
 create function public.guest_order(p_id uuid,p_receipt text) returns jsonb language sql stable security invoker set search_path='' as $$ select private.guest_order(p_id,p_receipt); $$;
+create function public.guest_orders(p_ids uuid[],p_receipts text[]) returns jsonb language sql stable security invoker set search_path='' as $$ select private.guest_orders(p_ids,p_receipts); $$;
+create function public.get_menu() returns jsonb language sql stable security invoker set search_path='' as $$ select private.get_menu(); $$;
+create function public.save_menu(p_items jsonb) returns void language sql security invoker set search_path='' as $$ select private.save_menu(p_items); $$;
 create function public.owner_orders() returns jsonb language sql stable security invoker set search_path='' as $$ select private.owner_orders(); $$;
 create function public.set_order_status(p_id uuid,p_status text) returns void language sql security invoker set search_path='' as $$ select private.set_order_status(p_id,p_status); $$;
 create function public.claim_order(p_id uuid,p_receipt text) returns void language sql security invoker set search_path='' as $$ select private.claim_order(p_id,p_receipt); $$;
+create function public.cancel_guest_order(p_id uuid,p_receipt text) returns jsonb language sql security invoker set search_path='' as $$ select private.cancel_guest_order(p_id,p_receipt); $$;
+create function public.update_guest_order(p_id uuid,p_receipt text,p_items jsonb,p_note text default null) returns jsonb language sql security invoker set search_path='' as $$ select private.update_guest_order(p_id,p_receipt,p_items,p_note); $$;
 create function public.my_review_orders() returns jsonb language sql stable security invoker set search_path='' as $$ select private.my_review_orders(); $$;
 create function public.list_reviews() returns jsonb language sql stable security invoker set search_path='' as $$ select private.list_reviews(); $$;
 create function public.save_review(p_order_id uuid,p_rating integer,p_body text,p_name text) returns void language sql security invoker set search_path='' as $$ select private.save_review(p_order_id,p_rating,p_body,p_name); $$;
@@ -295,15 +485,35 @@ declare f record;
 begin
   for f in select p.oid::regprocedure as signature from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname in ('public','private') and p.proname in (
-      'is_owner','submit_guest_order','guest_order','owner_orders','set_order_status','claim_order',
-      'my_review_orders','list_reviews','save_review','delete_review','reply_review','pickup_schedule')
+      'is_owner','submit_guest_order','guest_order','guest_orders','owner_orders','set_order_status','claim_order',
+      'cancel_guest_order','update_guest_order','get_menu','save_menu',
+      'my_review_orders','list_reviews','save_review','delete_review','reply_review','pickup_schedule',
+      'queue_ahead','active_order_count','takeout_queue_ahead')
   loop
     execute format('revoke all on function %s from public, anon, authenticated',f.signature);
     execute format('grant execute on function %s to authenticated',f.signature);
-    if split_part(f.signature::text,'(',1) ~ '(submit_guest_order|guest_order|list_reviews|pickup_schedule)$' then
+    if split_part(f.signature::text,'(',1) ~ '(submit_guest_order|guest_orders|guest_order|cancel_guest_order|update_guest_order|list_reviews|pickup_schedule|queue_ahead|active_order_count|takeout_queue_ahead|get_menu)$' then
       execute format('grant execute on function %s to anon',f.signature);
     end if;
   end loop;
+end;
+$$;
+
+-- menu-images：public bucket；只有店家可上傳/更新/刪除，所有人可讀。
+-- 沒有 storage schema 的環境（例如 PGlite 測試）直接略過。
+do $$
+begin
+  if to_regnamespace('storage') is null then return; end if;
+  insert into storage.buckets (id, name, public) values ('menu-images', 'menu-images', true)
+    on conflict (id) do update set public = true;
+  drop policy if exists menu_images_owner_all on storage.objects;
+  create policy menu_images_owner_all on storage.objects
+    for all to authenticated
+    using (bucket_id = 'menu-images' and private.is_owner())
+    with check (bucket_id = 'menu-images' and private.is_owner());
+  drop policy if exists menu_images_public_read on storage.objects;
+  create policy menu_images_public_read on storage.objects
+    for select using (bucket_id = 'menu-images');
 end;
 $$;
 commit;

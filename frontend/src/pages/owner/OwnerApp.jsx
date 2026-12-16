@@ -133,8 +133,10 @@ function OwnerDashboard() {
   const statusNames = {
     pending: '等待接單',
     accepted: '製作中',
+    making: '製作中',
     completed: '已完成',
     rejected: '已婉拒',
+    cancelled: '已取消',
   };
 
   function updateForm(field, value) {

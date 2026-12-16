@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import './css/MerchantDashboard.css';
 
 export default function MerchantDashboard() {

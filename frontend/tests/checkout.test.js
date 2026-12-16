@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { submitGuestOrder } from '../src/data/guestCheckout.js';
+import { submitGuestOrder, submitCombinedOrders } from '../src/data/guestCheckout.js';
 
 function memoryStorage() {
   const values = new Map();
@@ -49,6 +49,45 @@ test('takeout orders send the order type, pickup mode and reference', async () =
   assert.equal(submitted.p_seat,'外帶');
   assert.equal(result.recoveredPrevious,false);
 });
+test('combined checkout clears main before sub failure and retry never resubmits main', async () => {
+  const calls = [];
+  let mainResult = null;
+  let subAttempts = 0;
+  const submitMain = async () => { calls.push('main'); return { orderId: 'main-1', orderType: 'dine-in' }; };
+  const submitSub = async (main) => {
+    calls.push('sub');
+    subAttempts++;
+    if (subAttempts === 1) throw new Error('network down');
+    return { orderId: 'sub-1', parentOrderId: main?.orderId };
+  };
+  const onMainSubmitted = (main) => { mainResult = main; return true; };
+
+  const first = await submitCombinedOrders({ submitMain, submitSub, onMainSubmitted });
+  assert.equal(first.main.orderId, 'main-1');
+  assert.ok(first.subError);
+  assert.equal(first.sub, null);
+  assert.equal(mainResult.orderId, 'main-1');
+  assert.deepEqual(calls, ['main', 'sub']);
+
+  // 重試時主單已送出（submitMain = null），只會補送外帶子單
+  const retry = await submitCombinedOrders({ submitMain: null, submitSub, onMainSubmitted });
+  assert.equal(retry.sub.orderId, 'sub-1');
+  assert.equal(retry.main, null);
+  assert.deepEqual(calls, ['main', 'sub', 'sub']);
+  assert.equal(calls.filter(c => c === 'main').length, 1);
+});
+
+test('combined checkout stops before sub when recovered previous order is reported', async () => {
+  let subCalled = false;
+  const result = await submitCombinedOrders({
+    submitMain: async () => ({ orderId: 'old-1', recoveredPrevious: true }),
+    submitSub: async () => { subCalled = true; return { orderId: 'sub-1' }; },
+    onMainSubmitted: () => false,
+  });
+  assert.equal(result.stopped, true);
+  assert.equal(subCalled, false);
+});
+
 test('storage failure stops submission before network activity', async () => {
   let called = false;
   const storage = {getItem:()=>null,setItem:()=>{throw new Error('quota exceeded');}};

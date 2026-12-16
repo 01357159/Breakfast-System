@@ -1,35 +1,72 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AuthControls from '../../auth/AuthControls';
-import { ORDER_TYPE, normalizeOrderType } from '../../data/orderTypes';
+import { ORDER_TYPE, TAKEOUT_SEAT, normalizeOrderType } from '../../data/orderTypes';
+import { getMenu, mergeCombos } from '../../data/menuData';
+import { getRemoteMenu } from '../../data/menuService';
+import { readRecentOrders, buildReorderCart, saveReorderCart } from '../../data/orderHistory';
+import { buildCustomerQuery, homeCustomerQuery } from '../../data/customerNav';
 import './css/Home.css';
+
+async function loadMenuForReorder() {
+  try {
+    const remote = await getRemoteMenu();
+    if (Array.isArray(remote) && remote.length > 0) return mergeCombos(remote);
+  } catch { /* 未設定 Supabase 或連線失敗時退回本機菜單 */ }
+  return mergeCombos(getMenu());
+}
 
 export default function Home() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const [recentOrders] = useState(readRecentOrders);
 
   // QR Code 會帶入 mode（桌邊碼為 dine-in、外帶碼為 takeout），此時不再顯示選單讓顧客自行切換
   const qrMode = searchParams.get('mode') || searchParams.get('type');
   const isLockedByQr = Boolean(qrMode || searchParams.get('tableId'));
-  const seatNumber = searchParams.get('seat') || 'A-01';
+  const seatNumber = searchParams.get('seat') || 'A-00';
   const [orderType, setOrderType] = useState(normalizeOrderType(qrMode));
 
   const isTakeout = orderType === ORDER_TYPE.TAKEOUT;
 
-  const buildQuery = (extra = {}) => {
-    const params = new URLSearchParams({
-      seat: seatNumber,
-      type: orderType,
-      mode: isTakeout ? 'takeout' : 'dine-in',
-      ...extra,
-    });
-    if (isTakeout) params.delete('seat');
-    else params.set('tableId', seatNumber);
-    return params.toString();
-  };
+  const buildQuery = (extra = {}) => (
+    buildCustomerQuery(homeCustomerQuery({ seat: seatNumber, orderType }), extra).toString()
+  );
 
   const handleStartOrder = () => {
     navigate(`/customer/menu?${buildQuery()}`);
+  };
+
+  const handleReorder = async (order) => {
+    const menu = await loadMenuForReorder();
+    const { cart, skipped } = buildReorderCart(order, menu);
+    const skippedMessage = skipped.length > 0
+      ? `以下品項已下架或售完，已略過：${skipped.join('、')}`
+      : '';
+    if (Object.keys(cart).length === 0) {
+      window.alert(skippedMessage || '目前沒有可再點的品項。');
+      return;
+    }
+
+    const reorderType = normalizeOrderType(order.orderType);
+    const isReorderTakeout = reorderType === ORDER_TYPE.TAKEOUT;
+    // 內用一律使用目前 QR／頁面的桌號，避免送到歷史訂單的舊桌；外帶沿用歷史取餐識別。
+    const reorderSeat = isReorderTakeout ? TAKEOUT_SEAT : seatNumber;
+    const saved = saveReorderCart({ orderType: reorderType, seat: reorderSeat, cart });
+    if (!saved) {
+      window.alert('無法寫入購物車，請重新點選餐點。');
+      return;
+    }
+    if (skippedMessage) window.alert(skippedMessage);
+
+    const params = homeCustomerQuery({
+      seat: reorderSeat,
+      orderType: reorderType,
+      ref: isReorderTakeout ? order.pickupRef : '',
+    });
+    // 外帶仍保留 seat 參數，與舊版 reorder 連結一致。
+    if (!params.get('seat')) params.set('seat', reorderSeat);
+    navigate(`/customer/menu?${params.toString()}`);
   };
 
   return (
@@ -44,14 +81,8 @@ export default function Home() {
       </div>
 
       <div className="home-main">
-        {/* QR Code 進入：直接顯示放大的桌號或外帶標示 */}
-        {isLockedByQr ? (
-          <div className={`home-hero ${isTakeout ? 'takeout' : 'dine-in'}`}>
-            <span className="home-hero-label">{isTakeout ? '外帶取餐' : '內用桌號'}</span>
-            <span className="home-hero-value">{isTakeout ? '🥡' : seatNumber}</span>
-            {isTakeout && <span className="home-hero-hint">結帳時填寫取餐識別</span>}
-          </div>
-        ) : (
+        {/* 非 QR 進入：先選內用／外帶，再顯示目前取餐方式 */}
+        {!isLockedByQr && (
           <div className="home-mode-group" role="radiogroup" aria-label="取餐方式">
             <button
               type="button"
@@ -80,6 +111,43 @@ export default function Home() {
                 <small>到店取餐</small>
               </span>
             </button>
+          </div>
+        )}
+
+        {/* QR Code 進入：只顯示放大的桌號或外帶標示；自行選擇時則與切換卡並列顯示 */}
+        <div className={`home-hero ${isTakeout ? 'takeout' : 'dine-in'} ${isLockedByQr ? '' : 'compact'}`}>
+          <span className="home-hero-label">{isTakeout ? '外帶取餐' : '內用桌號'}</span>
+          <span className="home-hero-value">{isTakeout ? '🥡' : seatNumber}</span>
+          {isTakeout && <span className="home-hero-hint">結帳時填寫取餐識別</span>}
+        </div>
+
+        {recentOrders.length > 0 && (
+          <div className="home-recent">
+            <h2 className="home-recent-title">最近訂單</h2>
+            <ul className="home-recent-list">
+              {recentOrders.map((order) => (
+                <li key={order.orderId} className="home-recent-item">
+                  <div className="home-recent-info">
+                    <span className="home-recent-meta">
+                      #{String(order.orderId).slice(-6)} · {order.createdDate || order.createdAt}
+                      {order.createdAt && order.createdDate ? ` ${order.createdAt}` : ''}
+                    </span>
+                    <span className="home-recent-items">
+                      {(Array.isArray(order.items) ? order.items : [])
+                        .map((it) => `${it.name} × ${it.qty}`).join('、')}
+                    </span>
+                    <span className="home-recent-total">NT$ {order.totalPrice}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="home-reorder-btn"
+                    onClick={() => handleReorder(order)}
+                  >
+                    再點一次
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>

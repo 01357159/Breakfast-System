@@ -5,7 +5,15 @@ import { rpc } from '../lib/supabase';
 import { claimReceiptOrders } from '../data/orderService';
 import ReviewForm from './ReviewForm';
 import { getReviewComposerState } from './reviewComposerState';
+import { baseLikeCount, readLikedKeys, writeLikedKeys } from '../utils/likes';
 import './Reviews.css';
+
+function LikeButton({ likeKey, likes, onToggle }) {
+  const liked = Boolean(likes[likeKey]);
+  return <button type="button" className={`review-like-btn ${liked ? 'liked' : ''}`} onClick={() => onToggle(likeKey)} aria-pressed={liked} aria-label={liked ? '取消按讚這則評論' : '按讚這則評論'}>
+    {liked ? '❤️' : '🤍'} {baseLikeCount(likeKey) + (liked ? 1 : 0)}
+  </button>;
+}
 
 function ReplyForm({ review, onSaved, onCancel }) {
   const [body, setBody] = useState(review.reply?.body || '');
@@ -43,6 +51,9 @@ export default function ReviewBoard({ owner = false }) {
   const [busy, setBusy] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState('');
   const [composerOpen, setComposerOpen] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const [sort, setSort] = useState('newest');
+  const [likes, setLikes] = useState(readLikedKeys);
   const customer = !!auth.user && !auth.isOwner && !auth.error;
 
   useEffect(() => {
@@ -92,6 +103,25 @@ export default function ReviewBoard({ owner = false }) {
   const available = composer.available;
   const ownOrders = new Map(orders.filter(o => o.review_id).map(o => [o.review_id,o]));
 
+  // 篩選與排序只影響列表顯示，星等統計仍使用全部評論。
+  const visibleReviews = [...reviews]
+    .filter(r => filter === 'all' ? true : filter === 'five' ? r.rating === 5 : filter === 'low' ? r.rating <= 3 : Boolean(r.reply))
+    .sort((a, b) => {
+      if (sort === 'high') return b.rating - a.rating || new Date(b.created_at) - new Date(a.created_at);
+      if (sort === 'low') return a.rating - b.rating || new Date(b.created_at) - new Date(a.created_at);
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
+
+  function toggleLike(key) {
+    setLikes((prev) => {
+      const next = { ...prev };
+      if (next[key]) delete next[key];
+      else next[key] = true;
+      writeLikedKeys(next);
+      return next;
+    });
+  }
+
   function startReview() {
     if (!composer.canWrite) {
       setNotice(composer.message);
@@ -110,7 +140,7 @@ export default function ReviewBoard({ owner = false }) {
   return <section className="review-board" aria-label={owner ? '顧客評論管理' : '顧客評價'}>
     <header className="review-heading"><div><span className="review-eyebrow">每一份回饋，都讓早餐更好</span><h2>{owner ? '顧客評論管理' : '大家的早餐時光'}</h2></div>
       <button type="button" className="secondary" disabled={!auth.configured || loading} onClick={refresh}>重新整理</button></header>
-    {!auth.configured ? <div className="review-empty"><h3>評論服務準備中</h3><p>目前仍可直接點餐。Google 登入與已完成訂單評論將在服務設定完成後開放。</p></div> : <>
+    {!auth.configured ? <div className="review-empty"><h3>評論服務準備中</h3><p>目前為本機展示模式，未連線雲端服務（Supabase 尚未設定），Google 登入與評論暫不開放；仍可直接點餐。</p></div> : <>
       {!owner && <AuthControls />}
       {owner && <p className="review-hint">您可以回覆顧客，評論內容與星等由顧客自行管理。</p>}
       {auth.isOwner && !owner && <p className="review-hint">店家帳號可至後台回覆評論。</p>}
@@ -138,12 +168,27 @@ export default function ReviewBoard({ owner = false }) {
             {composerOpen && selectedOrder && !editing && <ReviewForm key={selectedOrder} onSave={form => save(selectedOrder,form)} onCancel={closeComposer} />}
           </>}
         </section>}
+        {reviews.length > 0 && <div className="review-controls">
+          <label>篩選<select value={filter} onChange={e => setFilter(e.target.value)}>
+            <option value="all">全部</option>
+            <option value="five">5 星</option>
+            <option value="low">1–3 星</option>
+            <option value="reply">有店家回覆</option>
+          </select></label>
+          <label>排序<select value={sort} onChange={e => setSort(e.target.value)}>
+            <option value="newest">最新優先</option>
+            <option value="high">評分高到低</option>
+            <option value="low">評分低到高</option>
+          </select></label>
+        </div>}
         {!reviews.length && !error && <div className="review-empty"><span aria-hidden="true">☀</span><h3>第一則早餐故事，等您分享</h3><p>完成用餐後，留下星等與心得吧。</p></div>}
-        <div className="review-list">{reviews.map(review => <article className="review-card" key={review.id}>
+        {reviews.length > 0 && !visibleReviews.length && <div className="review-empty"><p>目前沒有符合條件的評論</p></div>}
+        <div className="review-list">{visibleReviews.map(review => <article className="review-card" key={review.id}>
           <header><div className="review-avatar" aria-hidden="true">{review.display_name.slice(0,1)}</div><div><strong>{review.display_name}</strong><p><span className="review-verified">✓ 已驗證用餐</span> · <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString('zh-TW')}</time></p></div></header>
           <p className="review-stars" aria-label={`${review.rating} 顆星，滿分 5 顆星`}>{'★'.repeat(review.rating)}<span>{'☆'.repeat(5-review.rating)}</span></p>
           {editing === review.id ? <ReviewForm initial={review} onSave={form => save(ownOrders.get(review.id).orderId,form)} onCancel={() => setEditing(null)} /> : <p className="review-body">{review.body}</p>}
           {review.updated_at !== review.created_at && <small className="review-hint">已編輯</small>}
+          <div className="review-like-row"><LikeButton likeKey={`review:${review.id}`} likes={likes} onToggle={toggleLike} /></div>
           {!owner && customer && ownOrders.has(review.id) && editing !== review.id && <div className="review-actions">
             <button className="secondary" type="button" disabled={!!editing || !!selectedOrder} onClick={() => setEditing(review.id)}>編輯</button>
             <button className="danger" type="button" onClick={() => setDeleting(review.id)}>刪除</button>

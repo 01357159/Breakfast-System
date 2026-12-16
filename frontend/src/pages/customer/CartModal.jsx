@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ORDER_TYPE, ORDER_MODE, normalizeOrderType } from '../../data/orderTypes';
+import { isItemAvailable } from '../../data/menuData';
 import { FIRST_SLOT_PAGE, isLowStock, isSlotSelectable } from '../../data/pickupService';
+import { parseCartItemKey, findMenuItemByKey, itemDisplayName } from '../../data/menuOptions';
 import './css/CartModal.css';
 
 export default function CartModal({
@@ -8,6 +10,10 @@ export default function CartModal({
   onClose,
   cart,
   menuItems,
+  itemNotes = {},
+  onItemNoteChange,
+  orderNote = '',
+  onOrderNoteChange,
   seatNumber,
   orderType = ORDER_TYPE.DINE_IN,
   mode = 'DINE_IN',
@@ -40,16 +46,22 @@ export default function CartModal({
 
   if (!isOpen) return null;
 
-  const entries = Object.entries(cart).filter(([id]) =>
-    menuItems.some((item) => item.id === Number(id))
+  const entries = Object.entries(cart).filter(([key]) =>
+    Boolean(findMenuItemByKey(menuItems, key))
   );
-  const totalQty = entries.reduce((sum, [, qty]) => sum + Number(qty), 0);
-  const totalPrice = entries.reduce((sum, [id, qty]) => {
-    const item = menuItems.find((i) => i.id === Number(id));
+  // 售完／下架品項仍列出讓顧客移除，但不計入金額
+  const availableEntries = entries.filter(([key]) =>
+    isItemAvailable(findMenuItemByKey(menuItems, key))
+  );
+  const totalQty = availableEntries.reduce((sum, [, qty]) => sum + Number(qty), 0);
+  const totalPrice = availableEntries.reduce((sum, [key, qty]) => {
+    const item = findMenuItemByKey(menuItems, key);
     return sum + (item ? item.price * qty : 0);
   }, 0);
   const combinedTotal = totalPrice + (subSummary?.total || 0);
-  const visibleSlots = showAllSlots ? availableSlots : availableSlots.slice(0, FIRST_SLOT_PAGE);
+  // 已選時段若在預設前幾檔之後（例如排隊貼心推薦），直接展開全部時段讓顧客看得到。
+  const selectedBeyondPage = availableSlots.findIndex((slot) => slot.time === pickupTime) >= FIRST_SLOT_PAGE;
+  const visibleSlots = showAllSlots || selectedBeyondPage ? availableSlots : availableSlots.slice(0, FIRST_SLOT_PAGE);
   const hasMoreSlots = availableSlots.length > FIRST_SLOT_PAGE;
 
   const handleConfirmCheckout = () => {
@@ -91,12 +103,15 @@ export default function CartModal({
             <p className="cart-empty">購物車是空的</p>
           ) : (
             <ul className="cart-items-list">
-              {entries.map(([id, qty]) => {
-                const item = menuItems.find((i) => i.id === Number(id));
+              {entries.map(([key, qty]) => {
+                const item = findMenuItemByKey(menuItems, key);
+                const { flavor } = parseCartItemKey(key);
+                const displayName = itemDisplayName(item.name, flavor);
+                const soldOut = !isItemAvailable(item);
                 return (
-                  <li key={id} className="cart-modal-item">
+                  <li key={key} className="cart-modal-item">
                     <div className="cart-item-main">
-                      <span className="cart-item-name">{item.name}</span>
+                      <span className="cart-item-name">{displayName}</span>
                       <span className="cart-item-unit">${item.price} / 份</span>
                     </div>
                     <div className="cart-item-actions">
@@ -105,8 +120,8 @@ export default function CartModal({
                           type="button"
                           className="qty-btn"
                           disabled={busy}
-                          onClick={() => onDecrease(Number(id))}
-                          aria-label={`減少 ${item.name}`}
+                          onClick={() => onDecrease(key)}
+                          aria-label={`減少 ${displayName}`}
                         >
                           −
                         </button>
@@ -114,9 +129,10 @@ export default function CartModal({
                         <button
                           type="button"
                           className="qty-btn"
-                          disabled={busy}
-                          onClick={() => onIncrease(Number(id))}
-                          aria-label={`增加 ${item.name}`}
+                          disabled={busy || soldOut}
+                          onClick={() => onIncrease(key)}
+                          title={soldOut ? '今日售完' : undefined}
+                          aria-label={soldOut ? `${displayName} 今日售完` : `增加 ${displayName}`}
                         >
                           ＋
                         </button>
@@ -126,13 +142,23 @@ export default function CartModal({
                         type="button"
                         className="cart-item-remove"
                         disabled={busy}
-                        onClick={() => onRemoveItem(Number(id))}
+                        onClick={() => onRemoveItem(key)}
                         title="移除此品項"
-                        aria-label={`移除 ${item.name}`}
+                        aria-label={`移除 ${displayName}`}
                       >
                         ✕
                       </button>
                     </div>
+                    <input
+                      type="text"
+                      className="cart-note-input"
+                      value={itemNotes[key] || ''}
+                      maxLength={50}
+                      placeholder="餐點備註（例如：加蛋、去冰，最多 50 字）"
+                      disabled={busy}
+                      onChange={(event) => onItemNoteChange?.(key, event.target.value)}
+                      aria-label={`${displayName} 備註`}
+                    />
                   </li>
                 );
               })}
@@ -166,6 +192,20 @@ export default function CartModal({
                 <span>🥡 外帶 {subSummary.count} 份 · ${subSummary.total}</span>
               </div>
             )}
+          </div>
+
+          <div className="cart-order-note">
+            <label htmlFor="cart-order-note-input">整筆訂單備註</label>
+            <textarea
+              id="cart-order-note-input"
+              className="cart-note-input cart-order-note-input"
+              value={orderNote}
+              maxLength={100}
+              rows={2}
+              placeholder="例如：餐具份數、醬料分開（最多 100 字）"
+              disabled={busy}
+              onChange={(event) => onOrderNoteChange?.(event.target.value)}
+            />
           </div>
 
           {isTakeout && (

@@ -6,6 +6,7 @@ const ORDER_TABS = [
   { id: 'accepted', label: '製作中' },
   { id: 'completed', label: '已完成' },
   { id: 'rejected', label: '已拒絕' },
+  { id: 'cancelled', label: '已取消' },
 ];
 
 export default function Order({
@@ -18,14 +19,21 @@ export default function Order({
   // 目前選取的訂單分頁
   const [activeOrderTab, setActiveOrderTab] = useState('pending');
 
+  // 「製作中」分頁同時包含 accepted 與 making，避免 making 訂單在後台消失
+  const matchesTab = (order, tabId) => (
+    tabId === 'accepted'
+      ? (order.status === 'accepted' || order.status === 'making')
+      : order.status === tabId
+  );
+
   // 只顯示目前分頁的訂單，並依下單時間由舊到新排序
   const filteredOrders = orders
-    .filter((order) => order.status === activeOrderTab)
+    .filter((order) => matchesTab(order, activeOrderTab))
     .reverse()
 
   // 計算各分頁的訂單數量
   function getOrderCount(status) {
-    return orders.filter((order) => order.status === status).length;
+    return orders.filter((order) => matchesTab(order, status)).length;
   }
 
   return (
@@ -79,11 +87,16 @@ export default function Order({
               {order.items.map((item, index) => (
                 <p key={`${order.orderId}-${item.id}-${index}`}>
                   {item.name} × {item.qty}
+                  {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
                   {' — '}
                   NT$ {item.subtotal}
                 </p>
               ))}
             </div>
+
+            {order.orderNote && (
+              <p className="order-order-note">整筆備註：{order.orderNote}</p>
+            )}
 
             <p className="order-total">
               總金額：NT$ {order.totalPrice}

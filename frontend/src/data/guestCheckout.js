@@ -1,12 +1,29 @@
 import { ORDER_TYPE } from './orderTypes.js';
 
 export const receiptKey = 'breakfast_guest_receipts_v1';
+export const localOrdersKey = 'breakfast_orders';
 const pendingKey = 'breakfast_pending_checkout_v1';
+
+// 本機模式（無 Supabase）取消：只允許 pending，以 cancelled 與店家婉拒區分。
+export function cancelGuestOrderLocal({ orderId, storage }) {
+  let orders = [];
+  try {
+    const data = JSON.parse(storage.getItem(localOrdersKey) || '[]');
+    if (Array.isArray(data)) orders = data;
+  } catch { /* 毀損資料視為沒有可取消的訂單 */ }
+  const index = orders.findIndex(order => order?.orderId === orderId);
+  if (index === -1) throw new Error('找不到訂單');
+  if (orders[index].status !== 'pending') throw new Error('訂單已接單，無法取消');
+  const updated = { ...orders[index], status: 'cancelled' };
+  orders[index] = updated;
+  storage.setItem(localOrdersKey, JSON.stringify(orders));
+  return updated;
+}
 
 function fingerprint(order) {
   return JSON.stringify([
     order.orderType, order.seat, order.pickupType, order.pickupRef,
-    order.pickupTime, order.items,
+    order.pickupTime, order.orderNote || null, order.items,
   ]);
 }
 
@@ -32,6 +49,7 @@ export async function submitGuestOrder({ order, storage, call, randomId, randomT
       p_mode: pending.order.pickupType === 'scheduled' ? 'scheduled' : 'asap',
       p_ref: pending.order.pickupRef || null,
       p_parent_id: pending.order.parentOrderId || null,
+      p_note: pending.order.orderNote || null,
     });
   } catch (error) {
     // These database errors definitively roll back the call. Network/API errors
@@ -43,4 +61,22 @@ export async function submitGuestOrder({ order, storage, call, randomId, randomT
   }
   storage.removeItem(pendingKey);
   return { ...data, recoveredPrevious };
+}
+
+// 合併結帳：主單成功後先通知呼叫端清主單，再送外帶子單；
+// 子單失敗只回傳錯誤（重試時 submitMain 傳 null，就不會重送主單）。
+export async function submitCombinedOrders({ submitMain, submitSub, onMainSubmitted }) {
+  let main = null;
+  if (submitMain) {
+    main = await submitMain();
+    if (onMainSubmitted && onMainSubmitted(main) === false) {
+      return { main, sub: null, subError: null, stopped: true };
+    }
+  }
+  if (!submitSub) return { main, sub: null, subError: null, stopped: false };
+  try {
+    return { main, sub: await submitSub(main), subError: null, stopped: false };
+  } catch (subError) {
+    return { main, sub: null, subError, stopped: false };
+  }
 }

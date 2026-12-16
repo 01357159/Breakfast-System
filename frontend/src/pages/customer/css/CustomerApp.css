@@ -23,14 +23,18 @@ body {
   flex-direction: column;
   width: 100%;
   max-width: 420px;      /* 電腦看 Home 時的舒適手機寬度 */
-  height: 85vh;          /* 電腦看 Home 時的高度限制 */
-  max-height: 800px;
+  height: auto;          /* 依內容收斂高度，避免首頁／評論頁留白過多 */
+  max-height: 85vh;
   background-color: #ffffff;
   border-radius: 24px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
   box-sizing: border-box;
   overflow: hidden;
   transition: all 0.3s ease; /* 讓切換頁面時有平滑感 */
+}
+
+.customer-app-card button:disabled {
+  cursor: not-allowed;
 }
 
 /* 💡 如果目前路徑是 Menu，我們在電腦版把卡片放大成全螢幕或寬螢幕大畫面 */

@@ -50,6 +50,9 @@ cd Breakfast_System/frontend
 
 ### 資料庫更新（既有專案）
 
-若使用 Supabase，且先前已執行過舊版 `supabase/schema.sql`，請再執行一次
-`supabase/migrations/20261117_add_order_type.sql`，以新增 `order_type`、
-`customer_name` 欄位與對應的 RPC。全新安裝則直接執行 `supabase/schema.sql` 即可。
+全新安裝直接執行 `supabase/schema.sql` 即可（Supabase 上會一併建立 `menu-images` public bucket 與 policy）。
+既有專案請依檔名順序執行 `supabase/migrations/` 全部 SQL：
+`20261117_add_order_type.sql` → `20261118_qr_modes_and_takeout_queue.sql` →
+`20261118_queue_includes_dine_in.sql` → `20261216_order_notes.sql` →
+`20261217_guest_cancel_modify.sql` → `20261218_guest_orders_batch.sql` →
+`20261218_menu_storage.sql`。各檔皆可重複套用；部署後請確認 Supabase Storage 有 `menu-images` public bucket 與店家限定的寫入 policy（`20261218_menu_storage.sql` 會建立）。

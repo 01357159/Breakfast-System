@@ -1,5 +1,7 @@
 -- 2026-11-17：顧客端內用／外帶分流 + 外帶取餐排程
--- 既有資料庫請在 Supabase SQL Editor 執行本檔一次（全新安裝直接跑 schema.sql 即可）。
+-- 套用順序：本檔 -> 20261118_qr_modes_and_takeout_queue -> 20261118_queue_includes_dine_in
+--   -> 20261216_order_notes -> 20261217_guest_cancel_modify -> 20261218_guest_orders_batch
+--   -> 20261218_menu_storage（依檔名排序）。全新安裝直接跑 schema.sql 即可。
 begin;
 
 -- 1. 取餐方式、取餐識別、外帶排程
@@ -71,7 +73,7 @@ $$;
 
 drop function if exists public.pickup_schedule();
 drop function if exists private.pickup_schedule();
-create function private.pickup_schedule() returns jsonb
+create or replace function private.pickup_schedule() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
   now_local timestamp := now() at time zone 'Asia/Taipei';
@@ -106,16 +108,21 @@ begin
 end;
 $$;
 
-create function public.pickup_schedule() returns jsonb
+create or replace function public.pickup_schedule() returns jsonb
 language sql stable security invoker set search_path='' as $$ select private.pickup_schedule(); $$;
 
 -- 4. 送出訂單：新增取餐模式與取餐識別；ASAP 由後端計算時間，預約時段重新校驗名額。
+-- 一併移除較新簽名，避免重複套用時與預設參數多載產生歧義。
 drop function if exists public.submit_guest_order(uuid,text,text,text,jsonb);
 drop function if exists public.submit_guest_order(uuid,text,text,text,jsonb,text,text);
+drop function if exists public.submit_guest_order(uuid,text,text,text,jsonb,text,text,text,text,uuid);
+drop function if exists public.submit_guest_order(uuid,text,text,text,jsonb,text,text,text,text,uuid,text);
 drop function if exists private.submit_guest_order(uuid,text,text,text,jsonb);
 drop function if exists private.submit_guest_order(uuid,text,text,text,jsonb,text,text);
+drop function if exists private.submit_guest_order(uuid,text,text,text,jsonb,text,text,text,text,uuid);
+drop function if exists private.submit_guest_order(uuid,text,text,text,jsonb,text,text,text,text,uuid,text);
 
-create function private.submit_guest_order(
+create or replace function private.submit_guest_order(
   p_id uuid, p_receipt text, p_seat text, p_pickup text, p_items jsonb,
   p_type text default 'dine-in', p_name text default null,
   p_mode text default 'asap', p_ref text default null
@@ -181,7 +188,7 @@ begin
 end;
 $$;
 
-create function public.submit_guest_order(
+create or replace function public.submit_guest_order(
   p_id uuid,p_receipt text,p_seat text,p_pickup text,p_items jsonb,
   p_type text default 'dine-in',p_name text default null,
   p_mode text default 'asap',p_ref text default null
