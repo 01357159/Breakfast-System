@@ -19,6 +19,7 @@ import ReviewBoard from '../../reviews/ReviewBoard';
 import { ownerOrders, setOrderStatus, setPaymentStatus, readLocalOrders } from '../../data/orderService';
 import { orderTypeLabel } from '../../data/orderTypes';
 import { supabase } from '../../lib/supabase';
+import { DEMO_OWNER_SESSION_KEY, isDemoOwnerCredentials } from './demoAuth';
 
 import Dashboard from './Dashboard';
 import Order from './Order';
@@ -37,7 +38,10 @@ function getTodayDateKey() {
 
 export default function OwnerApp() {
   const auth = useAuth();
-  if (auth.configured && (auth.loading || !auth.user || !auth.isOwner || auth.error)) {
+  if (!auth.configured) {
+    return <DemoOwnerGate />;
+  }
+  if (auth.loading || !auth.user || !auth.isOwner || auth.error) {
     return <main className="review-owner-gate"><h1>早餐店老闆後台</h1>
       <p>{auth.loading ? '正在確認店家權限…' : auth.user ? '此帳號尚未取得店家權限，請聯絡管理員。' : '請使用授權的店家 Google 帳號登入。'}</p>
       <AuthControls owner />
@@ -46,7 +50,57 @@ export default function OwnerApp() {
   return <OwnerDashboard key={auth.user?.id || 'local'} />;
 }
 
-function OwnerDashboard() {
+function DemoOwnerGate() {
+  const [unlocked, setUnlocked] = useState(() => {
+    try { return sessionStorage.getItem(DEMO_OWNER_SESSION_KEY) === 'ok'; }
+    catch { return false; }
+  });
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (!isDemoOwnerCredentials(username, password)) {
+      setError('帳號或密碼錯誤');
+      return;
+    }
+    try { sessionStorage.setItem(DEMO_OWNER_SESSION_KEY, 'ok'); }
+    catch { /* 無痕模式可能停用 sessionStorage，僅本次分頁記憶 */ }
+    setError('');
+    setUnlocked(true);
+  }
+  function handleLogout() {
+    try { sessionStorage.removeItem(DEMO_OWNER_SESSION_KEY); }
+    catch { /* 同上 */ }
+    setUsername('');
+    setPassword('');
+    setError('');
+    setUnlocked(false);
+  }
+
+  if (unlocked) return <OwnerDashboard onLogout={handleLogout} />;
+
+  return (
+    <main className="review-owner-gate owner-demo-gate">
+      <h1>早餐店老闆後台 — 店家登入</h1>
+      <p>本機展示模式，請輸入店家帳號密碼。</p>
+      <form className="owner-demo-form" onSubmit={handleSubmit}>
+        <label htmlFor="owner-demo-username">使用者名稱</label>
+        <input id="owner-demo-username" name="username" autoComplete="username"
+          value={username} onChange={(event) => setUsername(event.target.value)} required />
+        <label htmlFor="owner-demo-password">密碼</label>
+        <input id="owner-demo-password" name="password" type="password"
+          autoComplete="current-password" value={password}
+          onChange={(event) => setPassword(event.target.value)} required />
+        <button type="submit">登入</button>
+        {error && <p role="alert" className="owner-demo-error">{error}</p>}
+      </form>
+    </main>
+  );
+}
+
+function OwnerDashboard({ onLogout }) {
   const auth = useAuth();
   const [orders, setOrders] = useState(() => supabase ? [] : readLocalOrders());
   const [orderError, setOrderError] = useState('');
@@ -255,7 +309,9 @@ function OwnerDashboard() {
       <header className="owner-header">
         <h1>早餐店老闆後台</h1>
         <p>即時訂單及餐點管理</p>
-        {auth.configured && <AuthControls owner />}
+        {auth.configured
+          ? <AuthControls owner />
+          : onLogout && <button type="button" className="owner-logout-button" onClick={onLogout}>登出</button>}
       </header>
       <nav className="owner-tabs">
         <button type="button" className={activeTab === 'orders' ? 'active' : ''}

@@ -250,3 +250,74 @@
   color: #475569;
   font-size: 13px;
 }
+
+/* 本機模式店家登入閘門 */
+.owner-demo-gate {
+  width: min(420px, calc(100% - 24px));
+  margin: 48px auto;
+  padding: 28px;
+  box-sizing: border-box;
+}
+
+.owner-demo-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  text-align: left;
+}
+
+.owner-demo-form label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.owner-demo-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.owner-demo-form button,
+.owner-logout-button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.owner-logout-button {
+  margin-top: 10px;
+}
+
+.owner-demo-form button:disabled,
+.owner-logout-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.owner-demo-form input:focus-visible,
+.owner-demo-form button:focus-visible,
+.owner-logout-button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.owner-demo-error {
+  margin: 0;
+  color: #b91c1c;
+}
+
+@media (max-width: 480px) {
+  .owner-demo-gate {
+    margin: 24px auto;
+    padding: 20px;
+  }
+}

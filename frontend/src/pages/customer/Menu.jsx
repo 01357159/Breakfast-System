@@ -630,7 +630,6 @@ export default function Menu() {
     const targetKey = isSubOrder ? subStorageKey : storageKey;
     try {
       localStorage.setItem(targetKey, JSON.stringify(mergedCart));
-      // eslint-disable-next-line react-hooks/purity
       localStorage.setItem(cartTimeKey(targetKey), String(Date.now()));
     } catch { /* 儲存失敗時仍可從畫面狀態繼續修改 */ }
     setItemNotes(prev => {

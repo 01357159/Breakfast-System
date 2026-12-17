@@ -181,6 +181,13 @@ export default function Home() {
         >
           ★ 查看顧客評價
         </button>
+        <button
+          type="button"
+          className="home-admin-btn"
+          onClick={() => navigate('/admin/dashboard')}
+        >
+          🔧 店家後台
+        </button>
       </div>
     </div>
   );
