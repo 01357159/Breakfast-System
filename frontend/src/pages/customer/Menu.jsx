@@ -14,6 +14,8 @@ import { supabase, rpc } from '../../lib/supabase';
 import { useAuth } from '../../auth/authContext';
 import { useCustomerOrders } from './customerOrderContext';
 import { useLikes } from '../../utils/useLikes';
+import { isPreparingStatus, getCountdownText, getCountdownTarget } from '../../utils/pickupCountdown';
+import { readFavorites, saveFavorites, toggleFavorite, isFavorite, filterFavoriteItems } from '../../utils/favorites';
 import { averageRating, latestReviews } from '../../reviews/reviewSummary';
 import categoryOmeletImage from '../../assets/menu/egg-pancake.jpg';
 import categoryToastImage from '../../assets/menu/toast.jpg';
@@ -32,6 +34,7 @@ const CUSTOMER_CATEGORIES = [COMBO_CATEGORY, ...MENU_CATEGORIES];
 
 const ITEM_NOTE_MAX = 50;
 const ORDER_NOTE_MAX = 100;
+const FAVORITES_CATEGORY_ID = 'favorites';
 
 // 列出購物車中已售完或下架的品項名稱，提醒顧客移除後再結帳。
 function unavailableCartNames(cartMap, menuItems) {
@@ -80,6 +83,37 @@ function organizeCart(cart, menuItems) {
 function memberRefSuffix(user) {
   const phone = user?.phone || user?.user_metadata?.phone || '';
   return String(phone).replace(/\D/g, '').slice(-3);
+}
+
+// 倒數計時獨立成元件：每秒只重繪這一小塊，不重繪整個菜單頁；order 變終止狀態時 effect 清理 interval。
+function PickupCountdown({ order }) {
+  const target = getCountdownTarget(order);
+  const targetMs = target ? target.targetMs : null;
+  const status = order?.status;
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    if (targetMs == null || !isPreparingStatus(status)) return undefined;
+    // targetMs 由 null 變有值時，先同步一次避免第一幀用舊 now
+    const syncNow = () => setNow(Date.now());
+    syncNow();
+    if (targetMs - Date.now() <= 0) return undefined; // 已歸零，只需顯示提醒文字
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (targetMs - current <= 0) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [targetMs, status]);
+
+  const countdown = getCountdownText(order, now);
+  if (!countdown) return null;
+  const urgent = countdown.secondsLeft <= 0;
+  return (
+    <div className={`order-countdown${urgent ? ' urgent' : ''}`} role={urgent ? 'status' : undefined}>
+      {countdown.text}
+    </div>
+  );
 }
 
 export default function Menu() {
@@ -137,6 +171,9 @@ export default function Menu() {
   const { likes, counts: likeCounts, toggle: toggleLike } = useLikes(
     menuItems.map((item) => `menu:${item.id}`),
   );
+  // 項目十一：收藏清單與按讚分開存（favorite_menu_ids）。
+  const [favorites, setFavorites] = useState(readFavorites);
+  const [favoriteView, setFavoriteView] = useState(false);
 
   // 暫存等待確認的結帳參數（隊伍過長提醒用）
   const [pendingCheckout, setPendingCheckout] = useState(null);
@@ -171,6 +208,15 @@ export default function Menu() {
 
   const categoryRefs = useRef({});
   const scrollRef = useRef(null);
+  const pendingScrollRef = useRef('');
+
+  // 從「我的最愛」切回一般分類時，等分類區塊重新渲染後再滾動定位。
+  useEffect(() => {
+    const catId = pendingScrollRef.current;
+    if (!catId || favoriteView) return;
+    pendingScrollRef.current = '';
+    categoryRefs.current[catId]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [favoriteView]);
 
   const memberRef = memberRefSuffix(auth.user);
   const effectivePickupRef = pickupRefDirty ? pickupRef : (pickupRef || memberRef);
@@ -367,16 +413,32 @@ export default function Menu() {
   };
 
   const handleScrollToCategory = (catId) => {
+    setActiveCategory(catId);
+    if (favoriteView) {
+      pendingScrollRef.current = catId;
+      setFavoriteView(false);
+      return;
+    }
     const element = categoryRefs.current[catId];
     if (element) {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    setActiveCategory(catId);
+  };
+
+  const handleSelectFavorites = () => {
+    if (favoriteView) {
+      // 再點一次「我的最愛」返回一般分類，並回到清單頂端對應第一個分類
+      setFavoriteView(false);
+      setActiveCategory(CUSTOMER_CATEGORIES[0]?.id || '');
+    } else {
+      setFavoriteView(true);
+    }
+    scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleMenuScroll = () => {
     const container = scrollRef.current;
-    if (!container) return;
+    if (!container || favoriteView) return;
     const containerTop = container.getBoundingClientRect().top;
     let current = CUSTOMER_CATEGORIES[0]?.id || '';
     for (const cat of CUSTOMER_CATEGORIES) {
@@ -505,6 +567,13 @@ export default function Menu() {
     item.name.toLowerCase().includes(query) ||
     (item.description || '').toLowerCase().includes(query)
   ));
+  const favoriteItems = favoriteView ? filterFavoriteItems(filteredItems, favorites) : [];
+  const sections = favoriteView
+    ? (favoriteItems.length > 0 ? [{ id: FAVORITES_CATEGORY_ID, name: '我的最愛', items: favoriteItems }] : [])
+    : CUSTOMER_CATEGORIES
+      .map(cat => ({ ...cat, items: filteredItems.filter(item => item.category === cat.id) }))
+      .filter(section => section.items.length > 0);
+  const noFavoritesYet = favoriteView && favorites.length === 0;
 
   const refreshOrders = async () => {
     const next = await refreshContextOrders();
@@ -588,6 +657,28 @@ export default function Menu() {
     }
     try { await refreshOrders(); } catch (error) { console.error('更新訂單狀態失敗：', error); }
     setOrderActionBusy(false);
+  };
+
+  const handleToggleFavorite = (id) => {
+    const next = toggleFavorite(id, favorites);
+    // 寫入失敗時保留原狀態，避免畫面與 localStorage 不一致
+    if (!saveFavorites(next)) return;
+    setFavorites(next);
+  };
+
+  const favoriteLabel = (item) => {
+    const favorited = isFavorite(item.id, favorites);
+    return (
+      <button
+        type="button"
+        className={`menu-fav-btn ${favorited ? 'favorited' : ''}`}
+        onClick={() => handleToggleFavorite(item.id)}
+        aria-pressed={favorited}
+        aria-label={favorited ? `取消收藏 ${item.name}` : `收藏 ${item.name}`}
+      >
+        {favorited ? '★' : '☆'}
+      </button>
+    );
   };
 
   const likeLabel = (key, name) => {
@@ -927,10 +1018,18 @@ export default function Menu() {
       </div>
 
       <div className="menu-tabs-horizontal">
+        <button
+          type="button"
+          className={`menu-tab-chip menu-fav-tab ${favoriteView ? 'active' : ''}`}
+          onClick={handleSelectFavorites}
+          aria-pressed={favoriteView}
+        >
+          ★ 我的最愛
+        </button>
         {CUSTOMER_CATEGORIES.map(cat => (
           <button
             key={cat.id}
-            className={`menu-tab-chip ${!query && activeCategory === cat.id ? 'active' : ''}`}
+            className={`menu-tab-chip ${!favoriteView && !query && activeCategory === cat.id ? 'active' : ''}`}
             onClick={() => handleScrollToCategory(cat.id)}
           >
             {cat.name}
@@ -974,24 +1073,26 @@ export default function Menu() {
         )}
         {menuItems.length === 0 ? (
           <p className="menu-empty-message">{menuLoading ? '菜單載入中…' : '目前沒有可點的餐點。'}</p>
-        ) : filteredItems.length === 0 ? (
+        ) : noFavoritesYet ? (
+          <p className="menu-empty-message">還沒有收藏的餐點，點擊星號即可收藏</p>
+        ) : sections.length === 0 ? (
           <p className="menu-empty-message">
-            找不到「{searchText.trim()}」相關餐點，換個關鍵字試試。
+            {query
+              ? `找不到「${searchText.trim()}」相關餐點，換個關鍵字試試。`
+              : (favoriteView ? '收藏的餐點目前不在菜單中。' : '目前沒有可點的餐點。')}
           </p>
         ) : (
-          CUSTOMER_CATEGORIES.map(cat => {
-            const itemsInCat = filteredItems.filter(item => item.category === cat.id);
-            if (itemsInCat.length === 0) return null;
+          sections.map(section => {
             return (
               <div 
-                key={cat.id} 
+                key={section.id} 
                 className="menu-category-section"
-                ref={el => categoryRefs.current[cat.id] = el}
+                ref={el => categoryRefs.current[section.id] = el}
               >
-                <h3 className="menu-category-title">{cat.name}</h3>
+                <h3 className="menu-category-title">{section.name}</h3>
                 
                 <div className="menu-items-grid">
-                  {itemsInCat.map(item => {
+                  {section.items.map(item => {
                     const itemKey = cartItemKey(item.id);
                     const flavors = parseFlavorOptions(item);
                     const hasFlavors = flavors.length > 0;
@@ -1029,6 +1130,7 @@ export default function Menu() {
                               <span className="menu-item-price">${item.price}</span>
                             </span>
                             {likeLabel(`menu:${item.id}`, item.name)}
+                            {favoriteLabel(item)}
                             
                             {soldOut ? (
                               <button className="menu-plus-btn soldout" disabled aria-label={`${item.name} 今日售完`}>
@@ -1387,9 +1489,10 @@ export default function Menu() {
                     {/* 精簡狀態顯示 */}
                     <div className="order-status-state">
                       {order.status === 'pending' && <span className="state-pending">⏳ 等待接單中</span>}
-                      {(order.status === 'accepted' || order.status === 'making') && (
+                      {isPreparingStatus(order.status) && (
                         <span className="state-accepted">🍳 製作中</span>
                       )}
+                      <PickupCountdown key={`${order.orderId}:${order.status}`} order={order} />
                       {(order.status === 'completed' || order.status === 'done') && (
                         <span className="state-completed">✅ 餐點已完成請取餐</span>
                       )}
