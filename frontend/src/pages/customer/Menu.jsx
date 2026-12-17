@@ -124,6 +124,8 @@ export default function Menu() {
     orders: myOrders,
     refresh: refreshContextOrders,
     notifyEnabled,
+    notificationPermission,
+    requestNotification,
     toggleNotify,
     setPickupRefOverride,
   } = useCustomerOrders();
@@ -763,6 +765,8 @@ export default function Menu() {
   // 結帳：送出前重新向後端確認時段仍有效，再建立訂單。
   const handleCheckout = async ({ pickupType: selectedType, skipQueueCheck = false, combine = false } = {}) => {
     if (checkoutBusy) return;
+    // 送出是 user gesture：順勢解鎖提示音，若尚未決定通知權限也一併詢問。
+    requestNotification();
 
     if (activeUnavailableNames.length > 0) {
       setOrderError(`以下品項已售完或下架，請先從購物車移除後再送出：${activeUnavailableNames.join('、')}`);
@@ -1420,14 +1424,43 @@ export default function Menu() {
             <div className="cart-modal-header">
               <h3>📋 訂單狀態</h3>
               <div className="order-status-header-actions">
-                <button
-                  type="button"
-                  className={`menu-status-check-btn ${notifyEnabled ? 'active' : ''}`}
-                  onClick={toggleNotify}
-                  aria-pressed={notifyEnabled}
-                >
-                  {notifyEnabled ? '🔔 通知開' : '🔕 通知關'}
-                </button>
+                {notificationPermission === 'unsupported' ? (
+                  <button
+                    type="button"
+                    className="menu-status-check-btn blocked"
+                    disabled
+                    title="此瀏覽器不支援桌面通知"
+                  >
+                    🔕 不支援通知
+                  </button>
+                ) : notificationPermission === 'denied' ? (
+                  <button
+                    type="button"
+                    className="menu-status-check-btn blocked"
+                    onClick={() => requestNotification()}
+                    title="請到瀏覽器網站設定允許通知後再點此重新檢查"
+                  >
+                    🔕 通知已封鎖
+                  </button>
+                ) : notificationPermission === 'default' ? (
+                  <button
+                    type="button"
+                    className="menu-status-check-btn"
+                    onClick={toggleNotify}
+                    title="點擊允許瀏覽器通知"
+                  >
+                    🔔 開啟通知
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={`menu-status-check-btn ${notifyEnabled ? 'active' : ''}`}
+                    onClick={toggleNotify}
+                    aria-pressed={notifyEnabled}
+                  >
+                    {notifyEnabled ? '🔔 通知開' : '🔕 通知關'}
+                  </button>
+                )}
                 <button className="cart-close-btn" onClick={() => setIsStatusOpen(false)}>✕</button>
               </div>
             </div>

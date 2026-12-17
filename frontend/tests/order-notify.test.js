@@ -1,0 +1,181 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  decideNotifyToggle,
+  getNotificationPermission,
+  notifyOrderUpdate,
+  playNotifySound,
+  requestNotifyPermission,
+  unlockNotifyAudio,
+} from '../src/utils/orderNotify.js';
+
+function setGlobal(name, value) {
+  const had = Object.prototype.hasOwnProperty.call(globalThis, name);
+  const prev = globalThis[name];
+  globalThis[name] = value;
+  return () => {
+    if (had) globalThis[name] = prev;
+    else delete globalThis[name];
+  };
+}
+
+function fakeNotification(permission, requestPermission) {
+  function FakeNotification(title, options) {
+    FakeNotification.instances.push({ title, options });
+  }
+  FakeNotification.permission = permission;
+  FakeNotification.instances = [];
+  FakeNotification.requestPermission = requestPermission;
+  return FakeNotification;
+}
+
+test('getNotificationPermission maps browser states and unsupported', () => {
+  const restore = setGlobal('Notification', undefined);
+  delete globalThis.Notification;
+  assert.equal(getNotificationPermission(), 'unsupported');
+  restore();
+
+  for (const [permission, expected] of [['granted', 'granted'], ['denied', 'denied'], ['default', 'default'], ['weird', 'default']]) {
+    const undo = setGlobal('Notification', fakeNotification(permission));
+    assert.equal(getNotificationPermission(), expected);
+    undo();
+  }
+});
+
+test('requestNotifyPermission supports promise, legacy callback, throws and unsupported', async () => {
+  const restore = setGlobal('Notification', undefined);
+  delete globalThis.Notification;
+  assert.equal(await requestNotifyPermission(), 'unsupported');
+  restore();
+
+  let undo = setGlobal('Notification', fakeNotification('default', () => Promise.resolve('granted')));
+  assert.equal(await requestNotifyPermission(), 'granted');
+  undo();
+
+  undo = setGlobal('Notification', fakeNotification('default', (cb) => {
+    cb('denied');
+    return undefined;
+  }));
+  assert.equal(await requestNotifyPermission(), 'denied');
+  undo();
+
+  undo = setGlobal('Notification', fakeNotification('granted', () => Promise.reject(new Error('blocked'))));
+  assert.equal(await requestNotifyPermission(), 'default');
+  undo();
+
+  undo = setGlobal('Notification', fakeNotification('denied', () => { throw new Error('boom'); }));
+  assert.equal(await requestNotifyPermission(), 'default');
+  undo();
+});
+
+test('decideNotifyToggle requests permission first instead of turning default-on off', () => {
+  // 第一次點擊（default、預設開啟）只要求權限，不改偏好
+  assert.deepEqual(decideNotifyToggle({ enabled: true, permission: 'default' }), { action: 'request', enabled: true });
+  // 授權成功後維持開啟
+  assert.deepEqual(
+    decideNotifyToggle({ enabled: true, permission: 'default', requested: 'granted' }),
+    { action: 'save', enabled: true },
+  );
+  // 拒絕或關閉對話框時不動已開啟的偏好
+  assert.deepEqual(
+    decideNotifyToggle({ enabled: true, permission: 'default', requested: 'denied' }),
+    { action: 'none', enabled: true },
+  );
+  // 已授權才真正切換
+  assert.deepEqual(decideNotifyToggle({ enabled: true, permission: 'granted' }), { action: 'save', enabled: false });
+  assert.deepEqual(decideNotifyToggle({ enabled: false, permission: 'granted' }), { action: 'save', enabled: true });
+  // 封鎖或不支援不切換
+  assert.deepEqual(decideNotifyToggle({ enabled: true, permission: 'denied' }), { action: 'none', enabled: true });
+  assert.deepEqual(decideNotifyToggle({ enabled: true, permission: 'unsupported' }), { action: 'none', enabled: true });
+});
+
+test('notify sound reuses one AudioContext and resumes it without throwing', () => {
+  const contexts = [];
+  class FakeAudioContext {
+    constructor() {
+      this.state = 'suspended';
+      this.currentTime = 0;
+      this.destination = {};
+      this.resumeCalls = 0;
+      this.oscillators = [];
+      contexts.push(this);
+    }
+    resume() { this.resumeCalls += 1; this.state = 'running'; return Promise.resolve(); }
+    createOscillator() {
+      const osc = {
+        frequency: { value: 0 },
+        connect: () => ({ connect: () => {} }),
+        start: () => {},
+        stop: () => {},
+      };
+      this.oscillators.push(osc);
+      return osc;
+    }
+    createGain() {
+      return {
+        gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+        connect: () => ({ connect: () => {} }),
+      };
+    }
+  }
+
+  const undo = setGlobal('AudioContext', FakeAudioContext);
+  try {
+    playNotifySound();
+    playNotifySound();
+    unlockNotifyAudio();
+    assert.equal(contexts.length, 1);
+    assert.equal(contexts[0].resumeCalls, 1);
+    assert.equal(contexts[0].oscillators.length, 2);
+    // 瀏覽器自動關閉後重建
+    contexts[0].state = 'closed';
+    playNotifySound();
+    assert.equal(contexts.length, 2);
+  } finally {
+    for (const ctx of contexts) ctx.state = 'closed';
+    undo();
+  }
+});
+
+test('notify sound falls back silently when audio unsupported or failing', () => {
+  const undoUnsupported = setGlobal('AudioContext', undefined);
+  delete globalThis.AudioContext;
+  assert.doesNotThrow(() => unlockNotifyAudio());
+  assert.doesNotThrow(() => playNotifySound());
+  undoUnsupported();
+
+  const undoThrow = setGlobal('AudioContext', class { constructor() { throw new Error('denied'); } });
+  assert.doesNotThrow(() => playNotifySound());
+  undoThrow();
+});
+
+test('notifyOrderUpdate shows Notification only when granted and keeps sound', () => {
+  const sounds = [];
+  const undoAudio = setGlobal('AudioContext', class {
+    constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+    createOscillator() {
+      sounds.push('osc');
+      return { frequency: {}, connect: () => ({ connect: () => {} }), start: () => {}, stop: () => {} };
+    }
+    createGain() {
+      return { gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} }, connect: () => ({ connect: () => {} }) };
+    }
+  });
+  try {
+    let undo = setGlobal('Notification', fakeNotification('default'));
+    notifyOrderUpdate({ orderId: 'abc123', status: 'MAKING' });
+    assert.equal(sounds.length, 1);
+    assert.equal(globalThis.Notification.instances.length, 0);
+    undo();
+
+    undo = setGlobal('Notification', fakeNotification('granted'));
+    notifyOrderUpdate({ orderId: 'abc123', status: 'MAKING' });
+    assert.equal(sounds.length, 2);
+    assert.equal(globalThis.Notification.instances.length, 1);
+    assert.equal(globalThis.Notification.instances[0].title, '訂單 #abc123 狀態更新');
+    assert.match(globalThis.Notification.instances[0].options.body, /製作中/);
+    undo();
+  } finally {
+    undoAudio();
+  }
+});

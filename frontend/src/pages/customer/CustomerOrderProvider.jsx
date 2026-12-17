@@ -5,7 +5,15 @@ import { addRecentOrders } from '../../data/orderHistory';
 import { ORDER_MODE, TAKEOUT_SEAT, normalizeMode, normalizeOrderType } from '../../data/orderTypes';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../auth/authContext';
-import { NOTIFY_KEY, notifyOrderUpdate, readNotifyPref } from '../../utils/orderNotify';
+import {
+  NOTIFY_KEY,
+  decideNotifyToggle,
+  getNotificationPermission,
+  notifyOrderUpdate,
+  readNotifyPref,
+  requestNotifyPermission,
+  unlockNotifyAudio,
+} from '../../utils/orderNotify';
 import { CustomerOrderContext } from './customerOrderContext';
 
 // 顧客端共用訂單輪詢與通知：首頁、菜單、評論頁都會收到狀態變更提醒。
@@ -14,6 +22,7 @@ export default function CustomerOrderProvider({ children }) {
   const [searchParams] = useSearchParams();
   const [orders, setOrders] = useState([]);
   const [notifyEnabled, setNotifyEnabled] = useState(readNotifyPref);
+  const [notificationPermission, setNotificationPermission] = useState(getNotificationPermission);
   const [pickupRefOverride, setPickupRefOverride] = useState(null);
   const notifyRef = useRef(notifyEnabled);
   const prevStatusRef = useRef(new Map());
@@ -42,6 +51,7 @@ export default function CustomerOrderProvider({ children }) {
       if (!order?.orderId) return;
       const before = previous.get(order.orderId);
       if (before && before !== order.status && notifyRef.current) {
+        // 提示音一律播；桌面通知由 notifyOrderUpdate 依實際 permission 決定。
         notifyOrderUpdate(order);
       }
       previous.set(order.orderId, order.status);
@@ -78,23 +88,67 @@ export default function CustomerOrderProvider({ children }) {
     };
   }, [fetchMergedOrders, recordOrders]);
 
-  const toggleNotify = useCallback(() => {
-    const next = !notifyRef.current;
+  const syncPermission = useCallback(() => {
+    const permission = getNotificationPermission();
+    setNotificationPermission(permission);
+    return permission;
+  }, []);
+
+  // 必須在 user gesture 中先解鎖音訊，再（若尚未決定）要求通知權限。
+  const requestNotification = useCallback(async () => {
+    unlockNotifyAudio();
+    if (getNotificationPermission() !== 'default') return syncPermission();
+    const permission = await requestNotifyPermission();
+    setNotificationPermission(permission);
+    return permission;
+  }, [syncPermission]);
+
+  // 使用者可能到瀏覽器網站設定改權限，回到頁面時重新同步。
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      syncPermission();
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [syncPermission]);
+
+  const persistNotify = useCallback((next) => {
     notifyRef.current = next;
     setNotifyEnabled(next);
     try { localStorage.setItem(NOTIFY_KEY, next ? 'on' : 'off'); } catch { /* 無法儲存仍套用本次設定 */ }
-    if (next && typeof Notification !== 'undefined') {
-      try {
-        const pending = Notification.requestPermission();
-        if (pending && typeof pending.catch === 'function') pending.catch(() => {});
-      } catch { /* 舊瀏覽器不支援 Promise 版本時忽略 */ }
-    }
     return next;
   }, []);
 
+  const toggleNotify = useCallback(async () => {
+    const permission = getNotificationPermission();
+    const decision = decideNotifyToggle({ enabled: notifyRef.current, permission });
+    if (decision.action === 'save') {
+      if (decision.enabled) unlockNotifyAudio();
+      return persistNotify(decision.enabled);
+    }
+    if (decision.action !== 'request') {
+      syncPermission();
+      return notifyRef.current;
+    }
+    const requested = await requestNotification();
+    const after = decideNotifyToggle({ enabled: notifyRef.current, permission, requested });
+    return after.action === 'save' ? persistNotify(after.enabled) : notifyRef.current;
+  }, [persistNotify, requestNotification, syncPermission]);
+
   return (
     <CustomerOrderContext.Provider value={{
-      orders, refresh, notifyEnabled, toggleNotify, setPickupRefOverride,
+      orders,
+      refresh,
+      notifyEnabled,
+      notificationPermission,
+      requestNotification,
+      toggleNotify,
+      setPickupRefOverride,
     }}>
       {children}
     </CustomerOrderContext.Provider>
