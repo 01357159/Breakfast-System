@@ -5,8 +5,8 @@
 | 專案名稱 | 北寧路早餐店系統（Breakfast Ordering & Management System） |
 | 撰寫日期 | 2026/11/18 |
 | 發展者 | 林澤曦、黃騰慶、黃顔富、莊全桔、林顥軒 |
-| 文件版本 | 1.1 |
-| 對應需求文件 | [軟體需求文件 (SRD) v0.3](https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA) |
+| 文件版本 | 1.2 |
+| 對應需求文件 | [軟體需求文件 (SRD) v0.4](https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA) |
 | 程式碼倉庫 | [github.com/01357159/Breakfast-System](https://github.com/01357159/Breakfast-System) |
 
 ---
@@ -19,25 +19,26 @@
 | 0.2 | 補齊流程設計、畫面設計、資料庫 Schema 與類別圖 | 2026/11/12 |
 | 1.0 | 依現有 React + Supabase 實作定稿，新增設計議題與需求追溯 | 2026/11/14 |
 | 1.1 | 與 SRD 0.3 對齊：補記評論字數與評分層級的決策（議題 9），並標示待補 wireframe | 2026/11/18 |
+| 1.2 | 依 SDD 修訂規格書更新：對齊 get_menu／save_menu 與 making／cancelled 狀態、統一價格計算敘述、補第 8 章節次編號與目錄錨點、更新 wireframe 說明；對齊 SRD 0.4 | 2026/12/18 |
 
 ---
 
 ## 目錄
 
-1. 系統模型與架構 (System Model / System Architecture)
-2. 介面需求與設計 (Interface Requirement and Design)
-3. 流程設計 (Process Design)
-4. 使用者畫面設計 (User Interface Design)
-5. 資料設計 (Data Design)
-6. 類別圖設計 (Class Diagram)
-7. 實作方案 (Implementation Languages and Platforms)
-8. 設計議題 (Design Issue)
-- 附錄 A：需求追溯表
-- 附錄 B：測試對照表
+1. [系統模型與架構 (System Model / System Architecture)](#sdd1)
+2. [介面需求與設計 (Interface Requirement and Design)](#sdd2)
+3. [流程設計 (Process Design)](#sdd3)
+4. [使用者畫面設計 (User Interface Design)](#sdd4)
+5. [資料設計 (Data Design)](#sdd5)
+6. [類別圖設計 (Class Diagram)](#sdd6)
+7. [實作方案 (Implementation Languages and Platforms)](#sdd7)
+8. [設計議題 (Design Issue)](#sdd8)
+- [附錄 A：需求追溯表](#sdda)
+- [附錄 B：測試對照表](#sddb)
 
 ---
 
-## 1. 系統模型與架構 (System Model / System Architecture)
+## <span id="sdd1">1. 系統模型與架構 (System Model / System Architecture)</span>
 
 ### 1.1 設計概念
 
@@ -235,7 +236,7 @@ flowchart LR
 
 ---
 
-## 2. 介面需求與設計 (Interface Requirement and Design)
+## <span id="sdd2">2. 介面需求與設計 (Interface Requirement and Design)</span>
 
 ### 2.1 介面總覽
 
@@ -348,7 +349,7 @@ flowchart LR
 | 介面使用者 | OwnerDashboard 的訂單卡片按鈕 |
 | 連結方式 | HTTPS POST `/rest/v1/rpc/set_order_status` |
 | 權限 | 僅限 `private.is_owner()` 為真 |
-| 允許轉換 | `pending → accepted`、`pending → rejected`、`accepted → completed`（另保留 `accepted → making`、`making → completed` 的函式邏輯） |
+| 允許轉換 | `pending → accepted`、`pending → rejected`、`accepted → making`、`accepted → completed`、`making → completed`（另顧客可由 `cancel_guest_order` 將 `pending → cancelled`） |
 | 成功回應 | `void`；前端重新讀取 `owner_orders` |
 | 失敗回應 | `需要店家權限`、`訂單狀態已變更，請重新整理` |
 
@@ -436,7 +437,7 @@ flowchart LR
 
 ---
 
-## 3. 流程設計 (Process Design)
+## <span id="sdd3">3. 流程設計 (Process Design)</span>
 
 ### 3.1 顧客點餐流程
 
@@ -533,20 +534,26 @@ stateDiagram-v2
     [*] --> pending: 顧客送出訂單
     pending --> accepted: 店家接受
     pending --> rejected: 店家婉拒
+    pending --> cancelled: 顧客取消
+    accepted --> making: 開始製作
     accepted --> completed: 餐點完成
+    making --> completed: 餐點完成
     completed --> [*]
     rejected --> [*]
+    cancelled --> [*]
     note right of accepted : 前端顯示為「製作中」
 ```
 
 | 狀態 | 前端顯示 | 可執行動作 | 說明 |
 | --- | --- | --- | --- |
-| `pending` | 等待接單 | 店家接受／婉拒；顧客查看 | 訂單已建立，尚未進入製作 |
-| `accepted` | 已接單／製作中 | 店家完成；顧客查看 | 外帶單此時取得取餐序號 |
+| `pending` | 等待接單 | 店家接受／婉拒；顧客取消／修改 | 訂單已建立，尚未進入製作 |
+| `accepted` | 已接單／製作中 | 店家開始製作／完成；顧客查看 | 外帶單此時取得取餐序號 |
+| `making` | 製作中 | 店家完成；顧客查看 | 可選的製作中狀態 |
 | `completed` | 已完成 | 顧客評論、店家查看 | 可認領與評論 |
 | `rejected` | 已婉拒 | 店家查看 | 不計入時段名額；保留紀錄 |
+| `cancelled` | 已取消 | 店家查看 | 顧客在 pending 時取消；不計入時段名額 |
 
-> 補充：程式碼的 `ORDER_STATUS` 另定義了 `MAKING`，`private.set_order_status` 也保留 `accepted → making`、`making → completed` 的轉換邏輯；但目前資料表的 `status` check 條件只允許 `pending`、`accepted`、`completed`、`rejected`，前端也未送出 `making`。因此本文件以四個實際可儲存的狀態為準，`making` 視為預留狀態。
+> 補充：`private.orders.status` 的 check constraint 已包含 `pending`、`accepted`、`making`、`completed`、`rejected`、`cancelled` 六種狀態，與 `private.set_order_status` 的允許轉換一致；`cancelled` 由 `cancel_guest_order` 寫入，與店家婉拒的 `rejected` 分開。
 
 ### 3.4 外帶時段與佇列計算
 
@@ -617,7 +624,7 @@ sequenceDiagram
 
 ---
 
-## 4. 使用者畫面設計 (User Interface Design)
+## <span id="sdd4">4. 使用者畫面設計 (User Interface Design)</span>
 
 ### 4.1 設計原則
 
@@ -692,7 +699,7 @@ sequenceDiagram
 
 - 左側為餐點表單（名稱、分類、價格、描述、圖片）；右側為現有餐點列表與上下架按鈕。
 
-> **待補 wireframe**：UI-05 評論頁、UI-09 評論管理、UI-10 QR Code、UI-11 排隊警示是 SRD 0.3 新增或改寫的畫面，目前尚無線框圖。
+> **待補 wireframe**：UI-05 評論頁（評論列表／撰寫／店家回覆）、UI-09 評論管理（店家回覆列表）、UI-10 QR Code（桌邊碼／外帶碼列表與複製列印）、UI-11 排隊過長警示（警示、預估等待、替代時段推薦與返回）為 SRD 0.3／0.4 新增或改寫的畫面，目前尚無線框圖，詳細內容見 4.2 畫面清單。
 
 ### 4.4 互動與回饋設計
 
@@ -720,7 +727,7 @@ sequenceDiagram
 
 ---
 
-## 5. 資料設計 (Data Design)
+## <span id="sdd5">5. 資料設計 (Data Design)</span>
 
 ### 5.1 設計原則
 
@@ -810,13 +817,15 @@ erDiagram
 | `pickup_ref` | text | 長度 1–20，可空 | 外帶取餐識別 |
 | `items` | jsonb | not null | 品項快照陣列 |
 | `total` | numeric | not null，`>= 0` | 後端依品項重新計算 |
-| `status` | text | not null，`pending`／`accepted`／`completed`／`rejected` | 訂單狀態 |
+| `status` | text | not null，`pending`／`accepted`／`making`／`completed`／`rejected`／`cancelled` | 訂單狀態（`cancelled` 為顧客取消，與店家婉拒 `rejected` 分開） |
 | `created_at` | timestamptz | not null，預設 `now()` | 建立時間 |
 | `mode` | text | 遷移新增，`DINE_IN`／`TAKEOUT` | 新訂單模型 |
 | `table_id` | text | 遷移新增，可空 | 內用桌號（外帶為 null） |
 | `parent_order_id` | uuid | 遷移新增，FK → `private.orders(id)` | 外帶子單指向內用主單 |
 | `pickup_no` | text | 遷移新增，可空 | 外帶取餐序號（例如 `007`） |
 | `refund_status` | text | 遷移新增，預設 `NOT_REQUIRED` | 退款狀態，預留金流使用 |
+| `order_note` | text | 遷移新增，可空，長度 ≤100 | 整筆訂單備註 |
+| `payment_status` | text | 遷移新增，預設 `UNPAID`，`UNPAID`／`PAID` | 付款狀態 |
 
 #### `private.reviews`（評論）
 
@@ -842,7 +851,7 @@ erDiagram
 
 #### 菜單資料（Menu Document）
 
-菜單目前不以正規化資料表保存，而是由 `get_menu`／`save_menu` RPC 以「整份 JSON 陣列」讀寫。設計上的邏輯結構如下；對應的資料表與 RPC 尚未收錄在 `supabase/schema.sql`，需補上 migration（見 8.7）。
+菜單目前不以正規化資料表保存，而是由 `get_menu`／`save_menu` RPC 以「整份 JSON 陣列」讀寫（`private.menu_document`）。設計上的邏輯結構如下；對應的資料表、函式與 Storage bucket policy 已於 `supabase/schema.sql` 與 `supabase/migrations/` 補齊，並通過整合測試驗證（見 8.7）。
 
 | 欄位 | 型別 | 說明 |
 | --- | --- | --- |
@@ -884,8 +893,8 @@ erDiagram
 | `save_review` | 不可 | 可 | 否 | 本人已完成訂單 |
 | `delete_review` | 不可 | 可 | 否 | 本人評論 |
 | `reply_review` | 不可 | 可 | 是 | `is_owner()` |
-| `get_menu` | 可 | 可 | 否 | 只讀（待補 migration） |
-| `save_menu` | 不可 | 可 | 是 | `is_owner()`（待補 migration） |
+| `get_menu` | 可 | 可 | 否 | 只讀（已於 `schema.sql` 與 migrations 補齊並通過整合測試） |
+| `save_menu` | 不可 | 可 | 是 | `is_owner()`（已於 `schema.sql` 與 migrations 補齊並通過整合測試） |
 
 ### 5.6 重要 JSON 結構
 
@@ -980,7 +989,7 @@ Breakfast_System/
 
 ---
 
-## 6. 類別圖設計 (Class Diagram)
+## <span id="sdd6">6. 類別圖設計 (Class Diagram)</span>
 
 ### 6.1 前端元件類別圖
 
@@ -1271,14 +1280,14 @@ classDiagram
 | `orderService` | 訂單領域邏輯 | 同時支援 Supabase 與本機模式，讓展示不需要後端 |
 | `guestCheckout` | 訪客結帳幂等 | 相依性注入（storage、call、random），方便單元測試 |
 | `pickupService` | 取餐排程 | 前端與後端使用同一組常數（10 分鐘、6 單、15 分鐘） |
-| `submit_guest_order` | 建立訂單 | 所有驗證與總額計算都在後端，前端傳入的價格不被信任為最終依據 |
+| `submit_guest_order` | 建立訂單 | 所有欄位驗證與總額計算在後端；但目前價格仍採前端傳入的 `price`（僅驗 0–10000），尚未依菜單表重新定價，與議題 6 的已知限制一致 |
 | `set_order_status` | 狀態機 | 以 SQL `WHERE` 條件實作樂觀鎖，避免重複更新 |
 | `save_review` | 評論寫入 | `order_id` unique＋`customer_id` 檢查，防止一單多評或冒名 |
 | `reply_review` | 店家回覆 | `review_id` primary key，一則評論最多一則回覆 |
 
 ---
 
-## 7. 實作方案 (Implementation Languages and Platforms)
+## <span id="sdd7">7. 實作方案 (Implementation Languages and Platforms)</span>
 
 ### 7.1 平台
 
@@ -1355,9 +1364,9 @@ npm test         # Node Test Runner + PGlite
 
 ---
 
-## 8. 設計議題 (Design Issue)
+## <span id="sdd8">8. 設計議題 (Design Issue)</span>
 
-### 議題 1：訂單狀態即時更新要採用輪詢還是推送？
+### 8.1 議題 1：訂單狀態即時更新要採用輪詢還是推送？
 
 - **議題內容（Issue）**：店家後台與顧客訂單頁需要在狀態變更後 5 秒內更新，應該使用 HTTP 輪詢、Server-Sent Events（SSE）或 WebSocket／Supabase Realtime？
 - **背景（Context）**：早餐店尖峰時段訂單變動頻繁，但同時在線的店家通常只有 1–3 人；團隊希望先降低實作與維運複雜度，且 SRD NF-06 只要求 5 秒內同步。
@@ -1368,7 +1377,7 @@ npm test         # Node Test Runner + PGlite
 - **決策與理由（Decision and Rationale）**：採用 **HTTP 輪詢**。店家訂單每 5 秒、顧客訂單每 5 秒、菜單每 5 秒、排程與佇列每 15 秒。理由是實作簡單、除錯容易、不需要維護長連線，且目前規模的請求量不會造成負擔；背景分頁會暫停輪詢，降低浪費。
 - **後果（Consequences）**：狀態最多有 5 秒延遲；每次輪詢都是一次完整查詢，訂單量大時會增加資料庫讀取。未來若店家增加或即時性要求提高，可改用 Supabase Realtime 訂閱 `private.orders` 的變更，或加入 SSE，前端服務介面不需大幅修改。
 
-### 議題 2：訪客點餐如何避免重複下單與遺失訂單？
+### 8.2 議題 2：訪客點餐如何避免重複下單與遺失訂單？
 
 - **議題內容（Issue）**：顧客不登入即可點餐，網路不穩定時可能重複送出；重新整理或換裝置後又可能查不到訂單。
 - **背景（Context）**：早餐店追求低摩擦，強制註冊會降低轉換率；但訂單涉及金額與時段名額，不能重複建立。
@@ -1379,7 +1388,7 @@ npm test         # Node Test Runner + PGlite
 - **決策與理由（Decision and Rationale）**：採用 **方案 3**。前端在送出前產生 `p_id` 與 32 bytes 隨機收據，先把收據寫入 `localStorage`，再呼叫 RPC；後端以 `(id, receipt_hash)` 查詢，重試時回傳既有訂單。這樣不需要登入，也能避免重複建立。
 - **後果（Consequences）**：收據是查詢訂單的 bearer token，若瀏覽器資料被清除就無法查詢或認領，需店家協助；收據存在 `localStorage`，若網站有 XSS 風險需靠 React 跳脫與 CSP 防護。未來可加入「以手機號碼驗證查詢」作為備援。
 
-### 議題 3：資料庫權限要開放資料表還是只開放 RPC？
+### 8.3 議題 3：資料庫權限要開放資料表還是只開放 RPC？
 
 - **議題內容（Issue）**：Supabase 預設可透過 PostgREST 直接存取資料表；要讓前端直接查詢，或以 RPC 封裝商業邏輯？
 - **背景（Context）**：訂單狀態、時段名額、評論擁有權都需要伺服器端檢查；若前端可直接 `update` 訂單，容易繞過規則。
@@ -1390,7 +1399,7 @@ npm test         # Node Test Runner + PGlite
 - **決策與理由（Decision and Rationale）**：採用 **方案 2**。`private` schema 的資料表完全撤銷 `anon`／`authenticated` 權限，前端只能呼叫 `public` 的 RPC wrapper；每個函式自己檢查 `is_owner()`、`require_customer()`、訂單狀態與收據。這讓權限邏輯集中，也避免 PostgREST 自動暴露資料表。
 - **後果（Consequences）**：所有查詢都要先寫函式，開發速度較慢；無法用 Supabase Dashboard 的 Table Editor 直接模擬前端查詢。測試需以 PGlite 或真實 Supabase 執行 SQL；新增功能時要記得同時更新 GRANT。
 
-### 議題 4：外帶預約時段容量要如何避免超賣？
+### 8.4 議題 4：外帶預約時段容量要如何避免超賣？
 
 - **議題內容（Issue）**：外帶預約採 10 分鐘一檔、每檔 6 單；兩個顧客同時送出最後一個名額時，如何避免超賣？
 - **背景（Context）**：顧客端會先讀取 `pickup_schedule` 顯示剩餘名額，但畫面資料可能過期；真正的名額必須在送出時確認。
@@ -1401,7 +1410,7 @@ npm test         # Node Test Runner + PGlite
 - **決策與理由（Decision and Rationale）**：目前採用 **方案 2**，並在 `submit_guest_order` 內重新計算該時段已使用名額；這已能處理大多數「畫面過期」情況，且實作簡單。對真正同時送出的競態，現階段接受低機率超賣，因為店家規模小、同時送出的機率低。
 - **後果（Consequences）**：極端情況下仍可能超過 6 單；若未來需要嚴格保證，應在函式內對「日期＋時段」加 advisory lock，或建立 `pickup_slots(date, time, capacity, used)` 資料表並以條件式 `UPDATE ... WHERE used < capacity` 原子遞增。另需注意目前名額統計以 `created_at` 的台北日期為準，跨日邊界需再測試。
 
-### 議題 5：內用與外帶要走同一條佇列還是分開？
+### 8.5 議題 5：內用與外帶要走同一條佇列還是分開？
 
 - **議題內容（Issue）**：內用與外帶的預估時間與排隊警示，應該分開計算還是合併？
 - **背景（Context）**：店內只有一個廚房與有限的煎台；內用顧客與外帶顧客實際上競爭同一批產能。若分開計算，兩邊的預估時間都會失真。
@@ -1412,7 +1421,7 @@ npm test         # Node Test Runner + PGlite
 - **決策與理由（Decision and Rationale）**：採用 **方案 2**。`queue_ahead` 回傳總數、內用數、外帶數與預估分鐘；預估時間以「所有進行中訂單 × 5 分鐘」計算。這符合實際廚房產能，也讓顧客知道目前有多少內用與外帶訂單。
 - **後果（Consequences）**：外帶顧客可能因內用訂單多而等待較久；5 分鐘／單是平均值，未考慮品項難度。未來可為每個品項設定製作時間權重，或區分「煎台」與「飲料」佇列。
 
-### 議題 6：菜單要正規化成一張張資料表，還是整份 JSON？
+### 8.6 議題 6：菜單要正規化成一張張資料表，還是整份 JSON？
 
 - **議題內容（Issue）**：菜單包含分類、品項、圖片與供應狀態；應該用正規化資料表逐筆 CRUD，或整份 JSON 讀寫？
 - **背景（Context）**：早餐店品項約 100 多項，變動不頻繁；團隊希望快速支援「新增／編輯／上下架」與圖片上傳，且前端已有以陣列為單位的資料模型。
@@ -1421,20 +1430,20 @@ npm test         # Node Test Runner + PGlite
   2. 整份 JSON：`get_menu` 回傳陣列，`save_menu` 覆寫整份文件。
   3. 混合：品項正規化，圖片放 Storage。
 - **決策與理由（Decision and Rationale）**：目前採用 **方案 2**，圖片仍放 Storage。這樣前端可直接以既有陣列模型操作，儲存邏輯簡單；對小型店家而言，整份菜單的資料量很小。
-- **後果（Consequences）**：兩個店家同時編輯時可能發生 lost update；沒有資料庫層級的價格／分類驗證；顧客端傳回的價格若被竄改，後端目前仍以傳入價格計算總額（應改為由後端依菜單定價）。此外 `get_menu`／`save_menu` 尚未收錄在 `schema.sql`，部署時容易漏掉。建議下一版改為正規化資料表，或在 `save_menu` 加入版本號與樂觀鎖，並由後端依 `menuItemId` 重新計價。
+- **後果（Consequences）**：兩個店家同時編輯時可能發生 lost update；沒有資料庫層級的價格／分類驗證；顧客端傳回的價格若被竄改，後端目前仍以傳入價格計算總額（`submit_guest_order` 僅驗證 `price` 範圍 0–10000，與 6.4 節敘述一致，應改為由後端依菜單定價）。`get_menu`／`save_menu` 與菜單資料表已於 `schema.sql` 及 migrations 補齊並通過整合測試；建議下一版改為正規化資料表，或在 `save_menu` 加入版本號與樂觀鎖，並由後端依 `menuItemId` 重新計價。
 
-### 議題 7：`schema.sql` 與 migrations 的版本管理
+### 8.7 議題 7：`schema.sql` 與 migrations 的版本管理
 
 - **議題內容（Issue）**：資料庫變更同時存在 `schema.sql` 與多個 migration，且有部分 RPC 未納入版控，如何確保每個環境一致？
-- **背景（Context）**：`schema.sql` 是全新安裝用；`migrations/20261117`、`20261118` 是增量變更。`get_menu`／`save_menu` 只在程式碼中被呼叫，未見於 SQL 檔；`set_order_status` 允許 `making`，但 `status` check 條件不含 `making`。
+- **背景（Context）**：`schema.sql` 是全新安裝用；`migrations/` 是既有環境的增量變更（目前已涵蓋 20261117 至 20261219 的 migration，包括菜單 RPC 與狀態調整）。`get_menu`／`save_menu` 與 `menu-images` bucket policy 已補入；`status` check 條件與 `set_order_status` 允許的狀態（含 `making`、`cancelled`）已對齊。
 - **考量方案（Alternatives）**：
   1. 只維護 `schema.sql`，每次重建資料庫。
   2. 只維護 migrations，讓工具依序套用。
   3. 兩者並存，但以 migration 為準，`schema.sql` 由 migration 生成。
-- **決策與理由（Decision and Rationale）**：短期採用 **方案 3**：保留 `schema.sql` 供新環境快速建立，migrations 作為既有環境的增量；每次變更都必須同時更新 `schema.sql` 與新增 migration。`get_menu`／`save_menu` 需補上 SQL 與 GRANT；`status` check 與函式允許的狀態需對齊。
+- **決策與理由（Decision and Rationale）**：採用 **方案 3**：保留 `schema.sql` 供新環境快速建立，migrations 作為既有環境的增量；每次變更必須同時更新 `schema.sql` 與新增 migration。`get_menu`／`save_menu` 已補上 SQL 與 GRANT；`status` check 與函式允許的狀態已對齊，並以 PGlite 測試 schema 與 migration 路徑。
 - **後果（Consequences）**：若忘記同步，會出現「本機可用、正式環境失敗」的狀況；測試應以 `schema.sql` 建立 PGlite，並另外跑一次 migration 路徑。建議加入 CI，在 PR 時自動執行 `npm test` 與 SQL 檔差異檢查。
 
-### 議題 8：早期原型後台與正式後台並存
+### 8.8 議題 8：早期原型後台與正式後台並存
 
 - **議題內容（Issue）**：`pages/owner1` 是使用硬編碼帳密（admin／1234）與模擬訂單的原型；`pages/owner` 才是連接 Supabase 的正式後台。兩者同時存在於路由中。
 - **背景（Context）**：原型用於快速展示畫面與流程，正式版在後期才接上資料庫；目前 `/admin/*` 會進入原型，`/admin/dashboard` 則由正式版接手。
@@ -1445,7 +1454,7 @@ npm test         # Node Test Runner + PGlite
 - **決策與理由（Decision and Rationale）**：短期採用 **方案 1**，讓課堂展示仍可看到原始登入畫面；正式營運一律使用 `/admin/dashboard` 的 Google 登入與 `is_owner` 檢查。
 - **後果（Consequences）**：路由與權限容易混淆，且硬編碼帳密不具安全性（僅為展示）。上線前應移除原型或加上 `VITE_DEMO_MODE` 開關，並在文件中標明「原型非正式登入」。
 
-### 議題 9：評論規則要依 SRD 還是依實作？
+### 8.9 議題 9：評論規則要依 SRD 還是依實作？
 
 - **議題內容（Issue）**：SRD 0.2 原訂「評論上限 200 字、對餐點評分」，但實作與資料庫是「1–1000 字、以訂單為評分單位」。要以哪一份為準？
 - **背景（Context）**：`private.reviews` 以 `order_id` 作為 unique key，代表一筆訂單一則評論，內容涵蓋該筆訂單的全部餐點；`body` 的 check 條件為 1–1000 字。
@@ -1458,7 +1467,7 @@ npm test         # Node Test Runner + PGlite
 
 ---
 
-## 附錄 A：需求追溯表
+## <span id="sdda">附錄 A：需求追溯表</span>
 
 | SRD 需求 | 設計對應 | 實作位置 |
 | --- | --- | --- |
@@ -1478,7 +1487,7 @@ npm test         # Node Test Runner + PGlite
 | MAN-02 菜單上架 | UI-08、IF-09、IF-10 | `owner/Menu.jsx`、`MenuModal.jsx`、`menuService` |
 | MAN-03 月度統計 | UI-07（今日營收）、未來擴充 | 目前僅計算今日營收與完成筆數 |
 | MAN-04 套餐組合 | 未實作 | 未來可擴充菜單 JSON 的 `combo` 結構 |
-| MAN-05 評論管理 | UI-09、IF-18 | `OwnerDashboard.jsx`、`ReviewBoard.jsx`、`save_review_reply` |
+| MAN-05 評論管理 | UI-09、IF-18 | `OwnerDashboard.jsx`、`ReviewBoard.jsx`、`reply_review` |
 | MAN-06 QRCode管理 | UI-10 | `QrCodes.jsx`、`tables.js` |
 | NF-01 150 人同時使用 | 1.5、8.1 | Supabase 託管與輪詢；需壓測驗證 |
 | NF-02 5 秒內載入 | 7.3 | 靜態資源 CDN、菜單快取與備援 |
@@ -1489,7 +1498,7 @@ npm test         # Node Test Runner + PGlite
 
 ---
 
-## 附錄 B：測試對照表
+## <span id="sddb">附錄 B：測試對照表</span>
 
 | 測試 | 對應設計 | 驗證內容 |
 | --- | --- | --- |
