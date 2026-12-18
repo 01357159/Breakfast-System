@@ -594,3 +594,83 @@
   margin-left: auto;
   text-align: right;
 }
+
+/* ==========================================================
+   桌機：寬卡片版評價頁排版
+   ========================================================== */
+@media screen and (min-width: 1024px) {
+  .customer-reviews {
+    padding: 28px 36px;
+    font-size: 16px;
+  }
+
+  .review-board {
+    font-size: 16px;
+  }
+
+  .review-navigation {
+    margin-bottom: 28px;
+    font-size: 14px;
+  }
+
+  .review-heading h2,
+  .review-board h2 {
+    font-size: 28px;
+  }
+
+  .review-board h3 {
+    font-size: 19px;
+  }
+
+  .review-summary {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    padding: 24px 28px;
+  }
+
+  .review-summary strong {
+    font-size: 48px;
+  }
+
+  .review-compose {
+    padding-bottom: 26px;
+  }
+
+  .review-form {
+    padding: 22px;
+    gap: 14px;
+  }
+
+  .review-board input:not([type=radio]),
+  .review-board textarea,
+  .review-board select {
+    font-size: 15px;
+    padding: 11px 14px;
+  }
+
+  .review-controls label {
+    font-size: 13px;
+  }
+
+  .review-card {
+    padding: 22px;
+    margin-bottom: 14px;
+  }
+
+  .review-card header p {
+    font-size: 12px;
+  }
+
+  .review-empty {
+    padding: 36px 20px;
+  }
+
+  .review-board button,
+  .review-auth button {
+    min-height: 44px;
+  }
+
+  .review-board button.review-like-btn {
+    min-height: 36px;
+  }
+}

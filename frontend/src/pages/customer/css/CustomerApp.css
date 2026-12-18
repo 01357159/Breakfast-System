@@ -48,6 +48,15 @@ body {
 }
 
 
+/* 桌機：Home／Reviews 等非菜單頁也使用較寬的自適應卡片 */
+@media screen and (min-width: 1024px) {
+  .customer-app-card:not(.menu-mode) {
+    width: min(760px, calc(100vw - 48px));
+    max-width: 760px;
+    max-height: 88dvh;
+  }
+}
+
 /* ==========================================================
    3. 手機響應式設定 (小於 640px 螢幕，全面強制手機 App 框體)
    ========================================================== */
