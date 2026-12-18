@@ -1322,6 +1322,16 @@
   transition: background-color 0.15s;
 }
 
+.review-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .menu-review-summary:hover {
   background-color: #fcebbe;
 }

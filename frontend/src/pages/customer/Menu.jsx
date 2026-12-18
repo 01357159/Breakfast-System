@@ -1064,8 +1064,8 @@ export default function Menu() {
           type="button"
           className="menu-review-summary"
           onClick={() => navigate(`/customer/reviews?${navParams.toString()}`)}
-          aria-label={`查看全部評價，平均 ${reviewAverage.toFixed(1)} 分，共 ${reviews.length} 則`}
         >
+          <span className="review-sr-only">查看全部評價，平均 {reviewAverage.toFixed(1)} 分，共 {reviews.length} 則</span>
           <span className="menu-review-summary-head">
             <span className="menu-review-score">{reviewAverage.toFixed(1)}<small> / 5</small></span>
             <span className="menu-review-stars" aria-hidden="true">{'★'.repeat(Math.round(reviewAverage))}</span>
