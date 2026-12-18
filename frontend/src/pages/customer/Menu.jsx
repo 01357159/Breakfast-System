@@ -678,7 +678,7 @@ export default function Menu() {
         className={`menu-fav-btn ${favorited ? 'favorited' : ''}`}
         onClick={() => handleToggleFavorite(item.id)}
         aria-pressed={favorited}
-        aria-label={favorited ? `取消收藏 ${item.name}` : `收藏 ${item.name}`}
+        aria-label={favorited ? `★ 取消收藏 ${item.name}` : `☆ 收藏 ${item.name}`}
       >
         {favorited ? '★' : '☆'}
       </button>
@@ -694,7 +694,7 @@ export default function Menu() {
         className={`menu-like-btn ${liked ? 'liked' : ''}`}
         onClick={() => toggleLike(key)}
         aria-pressed={liked}
-        aria-label={liked ? `取消按讚 ${name}` : `按讚 ${name}`}
+        aria-label={`${liked ? '❤️' : '🤍'} ${count} ${liked ? '取消按讚' : '按讚'} ${name}`}
       >
         {liked ? '❤️' : '🤍'} {count}
       </button>
@@ -1034,7 +1034,7 @@ export default function Menu() {
           aria-label="搜尋餐點"
         />
         {searchText && (
-          <button className="menu-search-clear" onClick={() => setSearchText('')} aria-label="清除搜尋">✕</button>
+          <button className="menu-search-clear" onClick={() => setSearchText('')} aria-label="✕ 清除搜尋">✕</button>
         )}
       </div>
 
@@ -1163,20 +1163,20 @@ export default function Menu() {
                                 <button
                                   className="menu-plus-btn"
                                   onClick={() => setFlavorPickerItem(item)}
-                                  aria-label={`選擇 ${item.name} 口味`}
+                                  aria-label={`+ 選擇 ${item.name} 口味`}
                                 >
                                   +
                                 </button>
                               </div>
                             ) : qty === 0 ? (
-                              <button className="menu-plus-btn" onClick={() => handleIncrease(itemKey)} aria-label={`加入 ${item.name}`}>
+                              <button className="menu-plus-btn" onClick={() => handleIncrease(itemKey)} aria-label={`+ 加入 ${item.name}`}>
                                 +
                               </button>
                             ) : (
                               <div className="menu-counter-control">
-                                <button className="counter-btn" onClick={() => handleDecrease(itemKey)} aria-label={`減少 ${item.name}`}>-</button>
+                                <button className="counter-btn" onClick={() => handleDecrease(itemKey)} aria-label={`- 減少 ${item.name}`}>-</button>
                                 <span className="counter-num">{qty}</span>
-                                <button className="counter-btn" onClick={() => handleIncrease(itemKey)} aria-label={`增加 ${item.name}`}>+</button>
+                                <button className="counter-btn" onClick={() => handleIncrease(itemKey)} aria-label={`+ 增加 ${item.name}`}>+</button>
                               </div>
                             )
                             }
@@ -1249,7 +1249,7 @@ export default function Menu() {
           >
             <div className="cart-modal-header">
               <h3 id="flavor-picker-title">選擇口味</h3>
-              <button type="button" className="cart-close-btn" onClick={() => setFlavorPickerItem(null)} aria-label="關閉口味選單">✕</button>
+              <button type="button" className="cart-close-btn" onClick={() => setFlavorPickerItem(null)} aria-label="✕ 關閉口味選單">✕</button>
             </div>
             <div className="flavor-picker-body">
               <p className="flavor-picker-item-name">{flavorPickerItem.name}</p>

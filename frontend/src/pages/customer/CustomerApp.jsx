@@ -8,7 +8,7 @@ import './css/CustomerApp.css';
 export default function CustomerApp() {
   return (
     <CustomerOrderProvider>
-      <div className="customer-app-container">
+      <main className="customer-app-container">
         <div className="customer-app-card">
           <Routes>
             {/* 1. 明確指定的子路由放前面 */}
@@ -22,7 +22,7 @@ export default function CustomerApp() {
             <Route path="*" element={<Home />} />
           </Routes>
         </div>
-      </div>
+      </main>
     </CustomerOrderProvider>
   );
 }

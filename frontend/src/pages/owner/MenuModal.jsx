@@ -55,7 +55,7 @@ export default function MenuModal({
             type="button"
             className="menu-modal-close"
             onClick={resetForm}
-            aria-label="關閉編輯視窗"
+            aria-label="× 關閉編輯視窗"
           >
             ×
           </button>

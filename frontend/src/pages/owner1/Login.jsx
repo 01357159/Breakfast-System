@@ -29,7 +29,7 @@ export default function Login() {
   };
 
   return (
-    <div className="login-container">
+    <main className="login-container">
       <div className="login-card">
         <div className="login-header">
           <h2>🍳 早餐店管理後台</h2>
@@ -66,6 +66,6 @@ export default function Login() {
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

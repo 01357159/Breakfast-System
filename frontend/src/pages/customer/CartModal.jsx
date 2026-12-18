@@ -102,7 +102,7 @@ export default function CartModal({
               </p>
             </div>
           </div>
-          <button className="cart-close-btn" disabled={busy} onClick={onClose} aria-label="關閉購物車">
+          <button className="cart-close-btn" disabled={busy} onClick={onClose} aria-label="✕ 關閉購物車">
             ✕
           </button>
         </header>
@@ -130,7 +130,7 @@ export default function CartModal({
                           className="qty-btn"
                           disabled={busy}
                           onClick={() => onDecrease(key)}
-                          aria-label={`減少 ${displayName}`}
+                          aria-label={`− 減少 ${displayName}`}
                         >
                           −
                         </button>
@@ -141,7 +141,7 @@ export default function CartModal({
                           disabled={busy || soldOut}
                           onClick={() => onIncrease(key)}
                           title={soldOut ? '今日售完' : undefined}
-                          aria-label={soldOut ? `${displayName} 今日售完` : `增加 ${displayName}`}
+                          aria-label={soldOut ? `＋ ${displayName} 今日售完` : `＋ 增加 ${displayName}`}
                         >
                           ＋
                         </button>
@@ -153,7 +153,7 @@ export default function CartModal({
                         disabled={busy}
                         onClick={() => onRemoveItem(key)}
                         title="移除此品項"
-                        aria-label={`移除 ${displayName}`}
+                        aria-label={`✕ 移除 ${displayName}`}
                       >
                         ✕
                       </button>
