@@ -73,10 +73,10 @@ s=new()
 tb_,f=tb(s,Inches(1.0),Inches(1.6),Inches(11.0),Inches(3.2),anc=MSO_ANCHOR.MIDDLE)
 p=para(f,True); p.alignment=PP_ALIGN.CENTER; run(p,"專題成果報告",size=44,bold=True,color=MAIN)
 tb_,f=tb(s,Inches(1.0),Inches(4.6),Inches(11.0),Inches(2.2))
-for i,txt in enumerate(["專題名稱：（請填入）","組別 / 組員：（請填入）","指導老師：（請填入）","日期：（請填入）"]):
+for i,txt in enumerate(["專題名稱：北寧路早餐店系統","組別 / 組員：林澤曦、黃騰慶、黃顔富、莊全桔、林顥軒","指導老師：（請填入）","日期：（請填入）"]):
     p=para(f,first=(i==0)); p.alignment=PP_ALIGN.CENTER; p.space_after=Pt(14); run(p,txt,size=20,color=TXT)
 rect(s,0,0,Inches(0.18),SH,MAIN); rect(s,Inches(11.5),Inches(0.4),Inches(1.2),Inches(0.06),ACC)
-notes(s,"簡報開場，先自我介紹並說明本次專題名稱與組員組成。\n簡要交代指導老師與簡報日期。\n提醒聽眾本簡報將依四大繳交要求逐項展示設計文件、需求文件、實作成果與專案管理連結。")
+notes(s,"簡報開場，先自我介紹並說明本次專題名稱（北寧路早餐店系統）與組員組成（林澤曦、黃騰慶、黃顔富、莊全桔、林顥軒）。\n簡要交代指導老師與簡報日期。\n提醒聽眾本簡報將依四大繳交要求逐項展示設計文件、需求文件、實作成果與專案管理連結。")
 
 # Slide 2: TOC (no number)
 s=new()
@@ -95,44 +95,45 @@ s=new(); rect(s,0,0,SW,SH,WHT); rect(s,0,0,Inches(0.18),SH,MAIN)
 rect(s,Inches(0.55),Inches(0.45),Inches(0.08),Inches(0.62),MAIN)
 x,f=tb(s,Inches(0.75),Inches(0.38),Inches(11.5),Inches(0.9)); p=para(f,True); run(p,"設計文件與網址",size=30,bold=True,color=MAIN)
 x,f=tb(s,Inches(0.9),Inches(1.5),Inches(7.2),Inches(3.2))
-for i,(t,lk) in enumerate([("設計文件內容概述：系統架構、介面設計、資料庫設計、API 規格",False),("設計文件網址：（請填入網址）",True),("已輸出為 PDF 檔案，可下載檢視",False),("設計文件涵蓋需求分析與技術實作之對應關係",False)]):
+for i,(t,lk) in enumerate([("設計文件：SDD v1.2（系統架構、介面設計、資料庫設計、RPC 規格）",False),("設計文件網址：https://hackmd.io/zCZYVUxKRk2HwyGCP4ZFIg",True),("Figma wireframe：figma.com/design/LtdWjV2d2g7eblxAHWpMti（完整網址見大綱附錄）",True),("已輸出為 PDF 檔案，可下載檢視",False),("設計文件 v1.2 已對齊 SRD v0.4",False)]):
     p=para(f,first=(i==0)); p.space_after=Pt(12); run(p,"• ",size=18,bold=True,color=ACC); run(p,t,size=18,bold=lk,color=ACC if lk else TXT)
-link(s,"設計文件網址","（請填入網址）",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
+link(s,"設計文件網址","https://hackmd.io/zCZYVUxKRk2HwyGCP4ZFIg",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
 shot(s,Inches(8.5),Inches(1.8),Inches(4.0),Inches(3.0),"設計文件封面截圖（預留位置）")
 title(s,3,10,"",show=True)
-notes(s,"說明設計文件所包含的主要章節（系統架構圖、介面 wireframe、資料庫 ER 圖、API 端點定義）。\n引導評審點擊網址檢視完整 PDF，並確認已輸出 PDF 格式以利下載與列印。\n補充設計文件與需求文件的對應邏輯，強調設計已回應需求。")
+notes(s,"說明設計文件 SDD v1.2 的主要章節（系統架構圖、介面 wireframe、資料庫 ER 圖、RPC 端點定義）。\n引導評審點擊 hackmd 網址檢視完整 PDF，並補充 Figma wireframe 連結（完整網址見大綱附錄）。\n強調 SDD v1.2 已對齊 SRD v0.4，設計已回應需求。")
 
 # Slide 4: 修訂後需求文件
 s=new(); rect(s,0,0,SW,SH,WHT); rect(s,0,0,Inches(0.18),SH,MAIN)
 rect(s,Inches(0.55),Inches(0.45),Inches(0.08),Inches(0.62),MAIN)
 x,f=tb(s,Inches(0.75),Inches(0.38),Inches(11.5),Inches(0.9)); p=para(f,True); run(p,"修訂後的需求文件",size=30,bold=True,color=MAIN)
 x,f=tb(s,Inches(0.9),Inches(1.5),Inches(7.2),Inches(3.2))
-for i,(t,lk) in enumerate([("修訂重點摘要：新增／刪除／調整功能、驗收標準更新",False),("需求文件網址：（請填入網址）",True),("已輸出為 PDF 檔案，可下載檢視",False),("與初版差異：功能範圍與優先級調整說明",False)]):
+for i,(t,lk) in enumerate([("需求文件：SRD v0.4（新增備註、再點一次、最愛、售完、倒數、取消／修改、替代時段、通知、多筆訂單、付款、評論篩選與按讚）",False),("需求文件網址：https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA",True),("已輸出為 PDF 檔案，可下載檢視",False),("與 v0.3 差異：後端改 Supabase、店家 Google 白名單登入、新增 QR 掃碼與內用／外帶分流",False)]):
     p=para(f,first=(i==0)); p.space_after=Pt(12); run(p,"• ",size=18,bold=True,color=ACC); run(p,t,size=18,bold=lk,color=ACC if lk else TXT)
-link(s,"需求文件網址","（請填入網址）",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
+link(s,"需求文件網址","https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
 shot(s,Inches(8.5),Inches(1.8),Inches(4.0),Inches(3.0),"需求文件截圖（預留位置）")
 title(s,4,10,"",show=True)
-notes(s,"重點說明本次修訂的三項核心變更（例如：新增哪些使用者故事、調整哪些驗收標準、刪除哪些次要功能）。\n說明為何要修訂（回應測試回饋、技術可行性、時間進度等）。\n引導評審開啟需求文件網址查看完整 PDF，並確認修訂版本已輸出。")
+notes(s,"重點說明 SRD v0.4 的核心變更：新增 MEN-08～MEN-14、STA-03～STA-06、REV-03／REV-04 等功能需求，並調整訂單狀態清單。\n說明修訂原因：回應課堂 demo 回饋、技術可行性（改用 Supabase BaaS）與實作現況對齊。\n引導評審開啟需求文件網址查看完整 PDF，並確認 v0.4 已輸出。")
 
 # Slide 5: 實作功能總覽
 s=new(); rect(s,0,0,SW,SH,WHT); rect(s,0,0,Inches(0.18),SH,MAIN)
 rect(s,Inches(0.55),Inches(0.45),Inches(0.08),Inches(0.62),MAIN)
 x,f=tb(s,Inches(0.75),Inches(0.38),Inches(11.5),Inches(0.9)); p=para(f,True); run(p,"已完成功能總覽（實作比例）",size=30,bold=True,color=MAIN)
-x,f=tb(s,Inches(0.9),Inches(1.5),Inches(7.2),Inches(3.6))
-for i,(t,em) in enumerate([("已完成功能清單：[功能 A]、[功能 B]、[功能 C]、[功能 D]",False),("實作比例說明：已達需求文件規劃功能的 40% 以上",True),("已完成功能與需求文件之對應說明",False),("待開發功能與後續規劃（簡要）",False)]):
-    p=para(f,first=(i==0)); p.space_after=Pt(12); run(p,"✔ ",size=18,bold=True,color=ACC); run(p,t,size=18,bold=em,color=MAIN if em else TXT)
+x,f=tb(s,Inches(0.9),Inches(1.5),Inches(7.5),Inches(4.8))
+for i,(t,em) in enumerate([("顧客端：QR 掃碼（內用／外帶）、菜單／分類／我的最愛、標籤與今日售完、套餐顯示與結帳",False),("顧客端：備註／口味客製、取餐排程與替代時段、通知／提示音、多筆訂單頁籤、預估倒數、付款狀態",False),("顧客端：pending 取消／修改、最近訂單再點一次、評論摘要／篩選排序／按讚、Google 登入／認領",False),("店家端：Google 白名單登入、訂單與付款狀態、菜單／圖片／今日售完、評論回覆、QR 連結",False),("後續待辦：月度統計、店家建立套餐、QR 圖像／桌號管理；Google 白名單由 Owner 設定",False),("技術架構：Supabase RPC／RLS／Storage、Vercel 部署；測試 npm test／lint／build",True)]):
+    mark="• " if i==4 else "✔ "
+    p=para(f,first=(i==0)); p.space_after=Pt(8); run(p,mark,size=15,bold=True,color=ACC); run(p,t,size=15,bold=em,color=MAIN if em else TXT)
 shot(s,Inches(8.5),Inches(1.8),Inches(4.0),Inches(3.0),"系統功能截圖（預留位置）")
 title(s,5,10,"",show=True)
-notes(s,"逐一說明已完成功能，並對應到需求文件中的編號，讓評審可交叉核對。\n說明實作比例計算方式（例如：已完成 8 項／規劃 20 項 = 40%），強調已符合「40% 以上」繳交門檻。\n簡要帶過待開發功能，避免過多細節，將重點放在已交付成果。")
+notes(s,"逐一說明顧客端與店家端已完成功能，並對應 SRD v0.4 的 MEN／STA／REV／MAN 編號，讓評審可交叉核對；實作比例對照詳見《團隊分工.md》。\n誠實說明後續待辦：月度統計、店家建立套餐、QR 圖像／桌號管理尚未完成；Google 白名單與 Supabase Redirect URL 需由組織 Owner 設定，目前是線上 demo 的 blocker。\n補充技術面：商業邏輯放在 PostgreSQL 函式（RPC），以 RLS 與 private.owners 白名單控權，菜單圖片存於 Supabase Storage 的 menu-images bucket；前端部署於 Vercel。")
 
 # Slide 6: 影片
 s=new(); rect(s,0,0,SW,SH,WHT); rect(s,0,0,Inches(0.18),SH,MAIN)
 rect(s,Inches(0.55),Inches(0.45),Inches(0.08),Inches(0.62),MAIN)
 x,f=tb(s,Inches(0.75),Inches(0.38),Inches(11.5),Inches(0.9)); p=para(f,True); run(p,"實作功能示範影片",size=30,bold=True,color=MAIN)
 x,f=tb(s,Inches(0.9),Inches(1.5),Inches(7.2),Inches(3.2))
-for i,(t,lk) in enumerate([("影片連結：（請填入 YouTube / Google Drive / Teams 連結）",True),("影片內容簡述：示範已完成功能的操作流程與畫面",False),("影片長度與錄製日期：（請填入長度）／（請填入日期）",False),("觀看重點提示：建議由 0:XX 開始觀看核心功能",False)]):
+for i,(t,lk) in enumerate([("影片連結：https://youtu.be/_iqhfs_sUUQ",True),("影片內容簡述：顧客端點餐、訂單狀態與店家後台操作流程",False),("影片長度與錄製日期：（請填入長度）／（請填入日期）",False),("觀看重點提示：建議由掃碼點餐 → 送出訂單 → 店家接單開始觀看",False)]):
     p=para(f,first=(i==0)); p.space_after=Pt(12); run(p,"• ",size=18,bold=True,color=ACC); run(p,t,size=18,bold=lk,color=ACC if lk else TXT)
-link(s,"影片連結","（請填入 YouTube / Google Drive / Teams 連結）",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
+link(s,"影片連結","https://youtu.be/_iqhfs_sUUQ",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
 shot(s,Inches(8.5),Inches(1.8),Inches(4.0),Inches(3.0),"影片縮圖 / 播放按鈕（預留位置）")
 title(s,6,10,"",show=True)
 notes(s,"說明影片拍攝的功能範圍（例如：登入、建立訂單、查詢歷史紀錄等）。\n引導評審點擊連結觀看完整示範，並註明影片長度與錄製日期以證明為近期實作成果。\n若時間允許，可於簡報現場播放關鍵片段（建議 60–90 秒）。")
@@ -142,9 +143,9 @@ s=new(); rect(s,0,0,SW,SH,WHT); rect(s,0,0,Inches(0.18),SH,MAIN)
 rect(s,Inches(0.55),Inches(0.45),Inches(0.08),Inches(0.62),MAIN)
 x,f=tb(s,Inches(0.75),Inches(0.38),Inches(11.5),Inches(0.9)); p=para(f,True); run(p,"專案管理工具（Trello）",size=30,bold=True,color=MAIN)
 x,f=tb(s,Inches(0.9),Inches(1.5),Inches(7.2),Inches(3.2))
-for i,(t,lk) in enumerate([("看板結構說明：待辦、進行中、測試中、已完成等清單",False),("Trello 網址：（請填入網址）",True),("權限已開啟，供評閱檢視",False),("看板用於任務分配與進度追蹤",False)]):
+for i,(t,lk) in enumerate([("看板結構說明：待辦、進行中、測試中、已完成等清單",False),("Trello 網址：https://trello.com/b/Gvwtalu9",True),("權限已開啟，供評閱檢視",False),("看板用於任務分配與進度追蹤",False)]):
     p=para(f,first=(i==0)); p.space_after=Pt(12); run(p,"• ",size=18,bold=True,color=ACC); run(p,t,size=18,bold=lk,color=ACC if lk else TXT)
-link(s,"Trello 網址","（請填入網址）",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
+link(s,"Trello 網址","https://trello.com/b/Gvwtalu9",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
 shot(s,Inches(8.5),Inches(1.8),Inches(4.0),Inches(3.0),"Trello 看板截圖（必留位置）")
 title(s,7,10,"",show=True)
 notes(s,"介紹 Trello 看板的四個主要清單及其意義（待辦＝規劃中、進行中＝開發中、測試中＝QA、已完成＝交付）。\n說明如何使用卡片、標籤與截止日期來追蹤專案進度。\n引導評審開啟網址，並已確認權限開啟（公開或組織成員可檢視）。")
@@ -154,9 +155,9 @@ s=new(); rect(s,0,0,SW,SH,WHT); rect(s,0,0,Inches(0.18),SH,MAIN)
 rect(s,Inches(0.55),Inches(0.45),Inches(0.08),Inches(0.62),MAIN)
 x,f=tb(s,Inches(0.75),Inches(0.38),Inches(11.5),Inches(0.9)); p=para(f,True); run(p,"使用者故事地圖（Miro）",size=30,bold=True,color=MAIN)
 x,f=tb(s,Inches(0.9),Inches(1.5),Inches(7.2),Inches(3.2))
-for i,(t,lk) in enumerate([("Miro 地圖概覽：使用者活動、故事卡片、優先級排序",False),("Miro 網址：（請填入網址）",True),("權限已確認開啟，供評閱檢視",False),("故事地圖串聯使用者旅程與開發優先級",False)]):
+for i,(t,lk) in enumerate([("Miro 地圖概覽：使用者活動、故事卡片、優先級排序",False),("Miro 網址：https://miro.com/app/board/uXjVEcAb1EM=/?share_link_id=466617672015",True),("權限已確認開啟，供評閱檢視",False),("故事地圖串聯使用者旅程與開發優先級",False)]):
     p=para(f,first=(i==0)); p.space_after=Pt(12); run(p,"• ",size=18,bold=True,color=ACC); run(p,t,size=18,bold=lk,color=ACC if lk else TXT)
-link(s,"Miro 網址","（請填入網址）",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
+link(s,"Miro 網址","https://miro.com/app/board/uXjVEcAb1EM=/?share_link_id=466617672015",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
 shot(s,Inches(8.5),Inches(1.8),Inches(4.0),Inches(3.0),"Miro 故事地圖截圖（必留位置）")
 title(s,8,10,"",show=True)
 notes(s,"解說故事地圖的橫向軸為使用者活動（例如：瀏覽、下單、付款、售後），豎向軸為優先級（Must / Should / Could）。\n說明團隊如何依地圖決定開發順序，並與第 5 頁已完成功能對應。\n引導評審開啟 Miro 網址，並確認已開啟檢視權限。")
@@ -166,9 +167,9 @@ s=new(); rect(s,0,0,SW,SH,WHT); rect(s,0,0,Inches(0.18),SH,MAIN)
 rect(s,Inches(0.55),Inches(0.45),Inches(0.08),Inches(0.62),MAIN)
 x,f=tb(s,Inches(0.75),Inches(0.38),Inches(11.5),Inches(0.9)); p=para(f,True); run(p,"GitHub 程式碼庫",size=30,bold=True,color=MAIN)
 x,f=tb(s,Inches(0.9),Inches(1.5),Inches(7.2),Inches(3.2))
-for i,(t,lk) in enumerate([("Repo 內容概覽：原始碼、README、文件、分支說明",False),("GitHub Repo 網址：（請填入網址）",True),("權限已開啟（公開／組織成員可檢視）",False),("程式碼結構與版本控制使用情形",False)]):
+for i,(t,lk) in enumerate([("Repo 內容概覽：frontend／supabase 原始碼、README、SDD／SRD 文件、分支說明",False),("GitHub Repo 網址：https://github.com/01357159/Breakfast-System",True),("權限已開啟（公開／組織成員可檢視）",False),("程式碼結構與版本控制使用情形",False)]):
     p=para(f,first=(i==0)); p.space_after=Pt(12); run(p,"• ",size=18,bold=True,color=ACC); run(p,t,size=18,bold=lk,color=ACC if lk else TXT)
-link(s,"GitHub Repo 網址","（請填入網址）",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
+link(s,"GitHub Repo 網址","https://github.com/01357159/Breakfast-System",Inches(0.9),Inches(4.9),Inches(6.4),Inches(0.75))
 shot(s,Inches(8.5),Inches(1.8),Inches(4.0),Inches(3.0),"GitHub Repo 主頁截圖（必留位置）")
 title(s,9,10,"",show=True)
 notes(s,"簡述 Repo 內主要資料夾（例如：src、docs、tests）與 README 說明內容。\n說明分支策略（main 為穩定版、feature 分支為開發中）與提交紀錄頻率，證明持續開發。\n引導評審開啟網址瀏覽程式碼，並確認權限已開啟。")
@@ -178,9 +179,9 @@ s=new(); rect(s,0,0,SW,SH,WHT); rect(s,0,0,Inches(0.18),SH,MAIN)
 rect(s,Inches(0.55),Inches(0.45),Inches(0.08),Inches(0.62),MAIN)
 x,f=tb(s,Inches(0.75),Inches(0.38),Inches(11.5),Inches(0.9)); p=para(f,True); run(p,"總結與 Q&A",size=30,bold=True,color=MAIN)
 x,f=tb(s,Inches(0.9),Inches(1.5),Inches(7.2),Inches(3.2))
-for i,txt in enumerate(["本次專題成果總結：四項繳交要求皆已完成並連結提供","下一步計畫：繼續開發待完成功能與撰寫最終報告","感謝聆聽","Q&A 互動"]):
+for i,txt in enumerate(["本次專題成果總結：四項繳交要求皆已完成；SDD v1.2／SRD v0.4 與程式碼現況對齊","上線網址：https://breakfast-system-red.vercel.app/","下一步計畫：月度統計、店家套餐建立、QR 圖像；Google 白名單由 Owner 設定","感謝聆聽","Q&A 互動"]):
     p=para(f,first=(i==0)); p.space_after=Pt(16); run(p,"• ",size=20,bold=True,color=ACC); run(p,txt,size=20,color=TXT)
-notes(s,"用一句話總結本專題的核心價值與已達成的實作比例。\n說明未來持續開發的方向與預計完成時程。\n邀請評審提問，並準備好各連結的即時開啟畫面以備查證。")
+notes(s,"用一句話總結本專題的核心價值與已達成的實作比例，並提醒上線網址 https://breakfast-system-red.vercel.app/。\n說明未來持續開發的方向（月度統計、店家套餐、QR 圖像）與由 Owner 處理的 Google 白名單設定 blocker。\n邀請評審提問，並準備好各連結的即時開啟畫面以備查證。")
 
 prs.save("C:\\Users\\User\\Desktop\\code\\Breakfast_System\\專題成果報告.pptx")
 print("Saved: 專題成果報告.pptx (10 slides)")

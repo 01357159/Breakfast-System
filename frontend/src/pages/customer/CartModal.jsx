@@ -3,6 +3,7 @@ import { ORDER_TYPE, ORDER_MODE, normalizeOrderType } from '../../data/orderType
 import { isItemAvailable } from '../../data/menuData';
 import { FIRST_SLOT_PAGE, isLowStock, isSlotSelectable } from '../../data/pickupService';
 import { parseCartItemKey, findMenuItemByKey, itemDisplayName } from '../../data/menuOptions';
+import { useEscapeKey } from '../../utils/useEscapeKey';
 import './css/CartModal.css';
 
 export default function CartModal({
@@ -40,6 +41,8 @@ export default function CartModal({
   error = '',
 }) {
   const [showAllSlots, setShowAllSlots] = useState(false);
+  // 送出中不可用 Esc 關閉，與背景點擊和關閉鈕一致。
+  useEscapeKey(onClose, isOpen && !busy);
   const isTakeout = mode === ORDER_MODE.TAKEOUT || normalizeOrderType(orderType) === ORDER_TYPE.TAKEOUT;
   const isScheduled = pickupType === 'SCHEDULED';
   const timeMissing = isTakeout && isScheduled && !pickupTime;
@@ -77,14 +80,20 @@ export default function CartModal({
 
   return (
     <div className="cart-modal-overlay" onClick={busy ? undefined : onClose}>
-      <div className="cart-modal-content cart-modal-compact" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="cart-modal-content cart-modal-compact"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cart-modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         <header className="cart-modal-header">
           <div className="cart-modal-heading">
             <span className="cart-modal-icon" aria-hidden="true">
               {isTakeout || isSubOrder ? '🥡' : '🍽️'}
             </span>
             <div className="cart-modal-heading-text">
-              <h3>{isSubOrder ? '外帶子單' : isTakeout ? '外帶購物車' : '內用購物車'}</h3>
+              <h3 id="cart-modal-title">{isSubOrder ? '外帶子單' : isTakeout ? '外帶購物車' : '內用購物車'}</h3>
               <p>
                 {isTakeout
                   ? `取餐識別：${pickupRef.trim() || '未填'}`

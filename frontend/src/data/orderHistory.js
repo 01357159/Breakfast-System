@@ -65,10 +65,27 @@ export function addRecentOrders(orders, storage) {
 }
 
 // 寫入對應取餐模式與桌號的購物車 key（與 Menu.jsx 的 breakfast_cart_v1 格式一致）。
+function reorderCartKey({ orderType, seat }) {
+  return `breakfast_cart_v1:${orderType === 'takeout' ? 'TAKEOUT' : 'DINE_IN'}:${seat}`;
+}
+
+// 目標購物車已存在的品項總數；毀損或不存在視為 0。
+export function readSavedCartCount({ orderType, seat }, storage) {
+  const store = defaultStorage(storage);
+  if (!store) return 0;
+  try {
+    const data = JSON.parse(store.getItem(reorderCartKey({ orderType, seat })) || '{}');
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return 0;
+    return Object.values(data).reduce((sum, qty) => sum + Math.max(0, Number(qty) || 0), 0);
+  } catch {
+    return 0;
+  }
+}
+
 export function saveReorderCart({ orderType, seat, cart }, storage) {
   const store = defaultStorage(storage);
   if (!store) return false;
-  const key = `breakfast_cart_v1:${orderType === 'takeout' ? 'TAKEOUT' : 'DINE_IN'}:${seat}`;
+  const key = reorderCartKey({ orderType, seat });
   try {
     store.setItem(key, JSON.stringify(cart));
     store.setItem(`${key}:updatedAt`, String(Date.now()));

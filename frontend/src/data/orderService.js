@@ -50,7 +50,12 @@ function writeLocalOrders(orders) {
 
 export function readReceipts() {
   // Do not discard damaged receipts and silently lose access to previous orders.
-  const data = JSON.parse(localStorage.getItem(receiptKey) || '[]');
+  let data;
+  try {
+    data = JSON.parse(localStorage.getItem(receiptKey) || '[]');
+  } catch {
+    throw new Error('本機訂單收據資料毀損，無法讀取；可清除本機收據後重新開始。');
+  }
   if (!Array.isArray(data)) throw new Error('訂單收據無法讀取，請勿清除瀏覽器資料並聯絡店家。');
   return data;
 }

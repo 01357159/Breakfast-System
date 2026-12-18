@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { customerOrders, myOrders } from '../../data/orderService';
+import { clearGuestCheckoutData } from '../../data/guestCheckout';
 import { addRecentOrders } from '../../data/orderHistory';
 import { ORDER_MODE, TAKEOUT_SEAT, normalizeMode, normalizeOrderType } from '../../data/orderTypes';
 import { supabase } from '../../lib/supabase';
@@ -21,6 +22,7 @@ export default function CustomerOrderProvider({ children }) {
   const auth = useAuth();
   const [searchParams] = useSearchParams();
   const [orders, setOrders] = useState([]);
+  const [ordersError, setOrdersError] = useState('');
   const [notifyEnabled, setNotifyEnabled] = useState(readNotifyPref);
   const [notificationPermission, setNotificationPermission] = useState(getNotificationPermission);
   const [pickupRefOverride, setPickupRefOverride] = useState(null);
@@ -62,10 +64,22 @@ export default function CustomerOrderProvider({ children }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    const next = await fetchMergedOrders();
-    recordOrders(next);
-    return next;
+    try {
+      const next = await fetchMergedOrders();
+      recordOrders(next);
+      setOrdersError('');
+      return next;
+    } catch (error) {
+      setOrdersError(error?.message || '無法讀取訂單紀錄');
+      throw error;
+    }
   }, [fetchMergedOrders, recordOrders]);
+
+  // 收據毀損時移除本機收據與待確認結帳資料，重新讀取訂單。
+  const clearLocalData = useCallback(async () => {
+    clearGuestCheckoutData();
+    return refresh();
+  }, [refresh]);
 
   // 每 5 秒輪詢；首次載入只建立狀態基準，document.hidden 時暫停。
   useEffect(() => {
@@ -76,8 +90,14 @@ export default function CustomerOrderProvider({ children }) {
       running = true;
       try {
         const next = await fetchMergedOrders();
-        if (alive) recordOrders(next);
-      } catch { /* 輪詢失敗保留前一次結果，下一輪再試 */ }
+        if (alive) {
+          recordOrders(next);
+          setOrdersError('');
+        }
+      } catch (error) {
+        // 輪詢失敗保留前一次結果，同時把錯誤交給訂單面板顯示自救入口。
+        if (alive) setOrdersError(error?.message || '無法讀取訂單紀錄');
+      }
       finally { running = false; }
     };
     load();
@@ -144,6 +164,8 @@ export default function CustomerOrderProvider({ children }) {
     <CustomerOrderContext.Provider value={{
       orders,
       refresh,
+      ordersError,
+      clearLocalData,
       notifyEnabled,
       notificationPermission,
       requestNotification,

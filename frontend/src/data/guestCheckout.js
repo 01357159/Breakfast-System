@@ -4,6 +4,19 @@ export const receiptKey = 'breakfast_guest_receipts_v1';
 export const localOrdersKey = 'breakfast_orders';
 const pendingKey = 'breakfast_pending_checkout_v1';
 
+// 收據或待確認結帳資料毀損時，讓顧客可清除本機殘留後重新開始。
+export function clearGuestCheckoutData(storage) {
+  const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+  if (!store) return false;
+  try {
+    store.removeItem(receiptKey);
+    store.removeItem(pendingKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // 本機模式（無 Supabase）取消：只允許 pending，以 cancelled 與店家婉拒區分。
 export function cancelGuestOrderLocal({ orderId, storage }) {
   let orders = [];

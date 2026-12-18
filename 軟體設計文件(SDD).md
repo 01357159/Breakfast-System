@@ -5,7 +5,7 @@
 | 專案名稱 | 北寧路早餐店系統（Breakfast Ordering & Management System） |
 | 撰寫日期 | 2026/11/18 |
 | 發展者 | 林澤曦、黃騰慶、黃顔富、莊全桔、林顥軒 |
-| 文件版本 | 1.2 |
+| 文件版本 | 1.3 |
 | 對應需求文件 | [軟體需求文件 (SRD) v0.4](https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA) |
 | 程式碼倉庫 | [github.com/01357159/Breakfast-System](https://github.com/01357159/Breakfast-System) |
 
@@ -20,6 +20,7 @@
 | 1.0 | 依現有 React + Supabase 實作定稿，新增設計議題與需求追溯 | 2026/11/14 |
 | 1.1 | 與 SRD 0.3 對齊：補記評論字數與評分層級的決策（議題 9），並標示待補 wireframe | 2026/11/18 |
 | 1.2 | 依 SDD 修訂規格書更新：對齊 get_menu／save_menu 與 making／cancelled 狀態、統一價格計算敘述、補第 8 章節次編號與目錄錨點、更新 wireframe 說明；對齊 SRD 0.4 | 2026/12/18 |
+| 1.3 | 對齊 SRD 0.4：補顧客端延伸功能（MEN-08～MEN-14、STA-03～STA-06、REV-03～REV-04）、新 RPC/資料表/權限矩陣、流程與前端模組、附錄 A 需求追溯 | 2026/12/18 |
 
 ---
 
@@ -200,6 +201,8 @@ flowchart LR
 - `pickupService`：取餐排程、時段可選性與低庫存判斷。
 - `menuService`：菜單讀寫與 Storage 圖片上傳／刪除。
 - `lib/supabase`：建立 Supabase client，提供統一的 `rpc()` 錯誤處理。
+- `CustomerOrderProvider`（`useCustomerOrders`）：顧客端共用的訂單輪詢與通知來源，合併收據訂單與登入帳號訂單，並在狀態變更時觸發提示音／桌面通知。
+- 顧客端延伸模組：`orderNotify`（通知開關與提示音）、`pickupCountdown`（取餐倒數）、`likes`／`useLikes`（按讚與讚數）、`favorites`（我的最愛）、`menuOptions`（口味 key）、`orderHistory`（近期訂單與再點一次）、`reviewSummary`（評論摘要）。
 
 ### 1.5 部署架構
 
@@ -226,11 +229,13 @@ flowchart LR
 | 模組 | 主要檔案 | 職責 |
 | --- | --- | --- |
 | 路由與身分 | `src/App.jsx`、`src/auth/*` | 路由分流、Google 登入、店家權限判斷 |
-| 顧客端 | `src/pages/customer/*` | 首頁、菜單、購物車、訂單狀態 |
-| 店家端 | `src/pages/owner/*` | 權限閘門、訂單、菜單、評論、QR Code |
-| 資料服務 | `src/data/*` | 訂單、菜單、取餐排程、本機儲存 |
-| 評論 | `src/reviews/*` | 評論列表、表單、店家回覆 |
-| 共用工具 | `src/lib/*`、`src/utils/*` | Supabase client、圖片壓縮 |
+| 顧客端 | `src/pages/customer/*` | 首頁、菜單、購物車、訂單狀態（多筆頁籤、倒數、取消／修改、通知開關） |
+| 顧客訂單上下文 | `src/pages/customer/CustomerOrderProvider.jsx`、`customerOrderContext.js` | 5 秒輪詢、收據／帳號訂單合併、狀態變更通知、`useCustomerOrders()` |
+| 店家端 | `src/pages/owner/*` | 權限閘門、訂單、菜單、評論、QR Code、付款狀態標記 |
+| 資料服務 | `src/data/*` | 訂單、菜單、取餐排程、本機儲存、口味選項、近期訂單、時段推薦 |
+| 評論 | `src/reviews/*` | 評論列表、表單、店家回覆、篩選排序、按讚、摘要統計 |
+| 共用工具 | `src/lib/*`、`src/utils/*` | Supabase client、圖片壓縮、通知與提示音、取餐倒數、按讚、我的最愛 |
+| 顧客端延伸模組 | `src/utils/orderNotify.js`、`pickupCountdown.js`、`likes.js`、`useLikes.js`、`favorites.js`；`src/data/menuOptions.js`、`orderHistory.js`、`pickupSlots.js`、`customerNav.js`；`src/reviews/reviewSummary.js` | 通知開關與提示音、取餐倒數、按讚與讚數、我的最愛、口味 key、近期訂單與再點一次、替代時段推薦、QR 導流、評論摘要 |
 | 資料庫 | `supabase/schema.sql`、`supabase/migrations/*` | Schema、RPC、權限與增量遷移 |
 | 測試 | `frontend/tests/*` | 結帳冪等、排程容量、評論權限與表單狀態 |
 
@@ -267,6 +272,13 @@ flowchart LR
 | IF-21 | 本機儲存介面 | 瀏覽器 Web Storage | 資料服務模組 | `localStorage` API | key／value | JSON | 購物車、訂單收據、待送出結帳、本機模式訂單 |
 | IF-22 | `AuthContext` | AuthProvider | 所有頁面 | React Context + `useAuth()` | 無 | `user`、`isOwner`、`loading`、`error`、`signIn`、`signOut` | 前端身分狀態的共用介面 |
 | IF-23 | QR 短網址路由 | React Router | 顧客瀏覽器 | 瀏覽器導覽 | `/t/:tableId`、`/takeout` | 重導向至 `/customer` | 桌邊碼鎖定桌號、外帶碼進入外帶流程 |
+| IF-24 | `guest_orders` | Supabase PostgreSQL | Menu（經 `orderService.customerOrders`） | RPC | `p_ids uuid[]`、`p_receipts text[]`（等長，最多 100 組） | 訂單 JSON 陣列 | 批次查詢多筆收據訂單，順序與傳入 `p_ids` 一致；舊的 `guest_order` 介面（IF-02）仍保留 |
+| IF-25 | `cancel_guest_order` | Supabase PostgreSQL | Menu（訂單狀態） | RPC | `p_id`、`p_receipt` | 訂單 JSON | 顧客以收據取消自己的 `pending` 訂單，狀態改為 `cancelled` |
+| IF-26 | `update_guest_order` | Supabase PostgreSQL | Menu（訂單修改，RPC 已備） | RPC | `p_id`、`p_receipt`、`p_items`、`p_note`（預設 null） | 訂單 JSON | 顧客修改 `pending` 訂單品項／備註；重驗品項並重算總額，非 pending 拒絕 |
+| IF-27 | `my_orders` | Supabase PostgreSQL | CustomerOrderProvider／ReviewBoard | RPC | 無 | 訂單 JSON 陣列 | 登入顧客查 `customer_id = auth.uid()` 的訂單，最多 100 筆，需 Google 身分且非店家 |
+| IF-28 | `set_payment_status` | Supabase PostgreSQL | OwnerApp（付款標記） | RPC | `p_id`、`p_status`（`UNPAID`／`PAID`） | `void` | 店家標記付款狀態；後端再次檢查 `is_owner()` |
+| IF-29 | `toggle_like` | Supabase PostgreSQL | Menu／ReviewBoard（經 `utils/likes.js`） | RPC | `p_target_key`、`p_client_id` | `{ liked, count }` | 按讚／取消按讚，目標 key 形式為 `menu:{id}`／`review:{id}`；未設定 Supabase 時用本機備援 |
+| IF-30 | `like_counts` | Supabase PostgreSQL | `useLikes` | RPC | `p_target_keys text[]` | `{ [target_key]: count }` | 批次取得指定 key 的讚數；未設定 Supabase 時退回本機 0/1 |
 
 ### 2.2 核心介面規格：送出訂單 `submit_guest_order`
 
@@ -279,14 +291,15 @@ flowchart LR
   "p_seat": "A-01",
   "p_pickup": "08:45",
   "p_items": [
-    { "id": 101, "name": "原味蛋餅", "price": 25, "qty": 2, "subtotal": 50 },
-    { "id": 701, "name": "大杯冰奶茶", "price": 30, "qty": 1, "subtotal": 30 }
+    { "id": 101, "name": "原味蛋餅", "price": 25, "qty": 2, "subtotal": 50, "note": "不要蔥" },
+    { "id": 701, "name": "大杯冰奶茶", "price": 30, "qty": 1, "subtotal": 30, "note": null }
   ],
   "p_type": "dine-in",
   "p_name": null,
   "p_mode": "asap",
   "p_ref": null,
-  "p_parent_id": null
+  "p_parent_id": null,
+  "p_note": "請放門口"
 }
 ```
 
@@ -300,8 +313,8 @@ flowchart LR
   "mode": "DINE_IN",
   "parentOrderId": null,
   "items": [
-    { "id": 101, "name": "原味蛋餅", "price": 25, "qty": 2, "subtotal": 50 },
-    { "id": 701, "name": "大杯冰奶茶", "price": 30, "qty": 1, "subtotal": 30 }
+    { "id": 101, "name": "原味蛋餅", "price": 25, "qty": 2, "subtotal": 50, "note": "不要蔥" },
+    { "id": 701, "name": "大杯冰奶茶", "price": 30, "qty": 1, "subtotal": 30, "note": null }
   ],
   "totalPrice": 80,
   "orderType": "dine-in",
@@ -310,7 +323,9 @@ flowchart LR
   "pickupTime": "08:45",
   "pickupNo": null,
   "refundStatus": "NOT_REQUIRED",
+  "paymentStatus": "UNPAID",
   "status": "pending",
+  "orderNote": "請放門口",
   "createdDate": "2026-11-18",
   "createdAt": "08:30"
 }
@@ -332,7 +347,9 @@ flowchart LR
 | `p_mode` | text | `asap` 或 `scheduled` | `訂單資料無效` |
 | `p_ref` | text | 可為 null；長度不超過 20 | `訂單資料無效` |
 | `p_parent_id` | uuid | 外帶子單可指向一筆內用主單 | `找不到對應的內用主單` |
-| 時段名額 | — | 預約時段剩餘名額必須大於 0 | `該時段已滿，請改選` |
+| `p_items[].note` | text | 可為 null；去除空白後長度不超過 50 | `餐點資料無效` |
+| `p_note` | text | 可為 null；去除空白後長度不超過 100，整筆訂單備註 | `訂單資料無效` |
+| 時段名額 | — | 預約時段剩餘名額必須大於 0；已取消訂單不計入 | `該時段已滿，請改選` |
 
 **幂等與重試**
 
@@ -352,6 +369,12 @@ flowchart LR
 | 允許轉換 | `pending → accepted`、`pending → rejected`、`accepted → making`、`accepted → completed`、`making → completed`（另顧客可由 `cancel_guest_order` 將 `pending → cancelled`） |
 | 成功回應 | `void`；前端重新讀取 `owner_orders` |
 | 失敗回應 | `需要店家權限`、`訂單狀態已變更，請重新整理` |
+
+**顧客取消與修改（MEN-13）**
+
+- `public.cancel_guest_order(p_id, p_receipt)` 以訂單 ID＋收據雜湊定位，只接受 `pending` 訂單且必須是該收據本人；成功後將狀態改為 `cancelled`，不計入時段名額，與店家婉拒的 `rejected` 分開。
+- `public.update_guest_order(p_id, p_receipt, p_items, p_note)` 同樣只允許 `pending`，後端重新驗證每筆品項（含單品 note ≤50）並重算總額與整筆備註（≤100）；店家一接單進入 `accepted`／`making` 後即鎖定，顧客不能再取消或修改。
+- 目前前端的「修改」流程是 `orderService.cancelGuestOrder` 取消原單，再以 `orderHistory.buildRestoreCart` 把品項與備註載回購物車、由顧客調整後重新送出；`update_guest_order` RPC 已於 migration 提供，尚未接到此 UI 流程。
 
 **外帶取餐序號**
 
@@ -411,7 +434,7 @@ flowchart LR
 | 模組 | 函式 | 輸入 | 輸出 | 說明 |
 | --- | --- | --- | --- | --- |
 | `orderService` | `placeOrder(order)` | 完整訂單物件 | 訂單 JSON | 有 Supabase 時走 RPC，否則寫入本機 |
-| `orderService` | `customerOrders(seat, pickupRef)` | 桌號、外帶識別 | 訂單陣列 | 以收據逐一查詢 |
+| `orderService` | `customerOrders(seat, pickupRef)` | 桌號、外帶識別 | 訂單陣列 | 以 `guest_orders` 批次查詢（每批 100 組收據），舊 `guest_order` 仍保留；終態訂單快取不再輪詢 |
 | `orderService` | `ownerOrders()` | 無 | 訂單陣列 | 店家訂單列表 |
 | `orderService` | `setOrderStatus(id, status)` | 訂單 ID、狀態 | `void` | 更新狀態 |
 | `orderService` | `getQueueAhead({ excludeIds })` | 要排除的訂單 ID | 佇列統計 | 內用＋外帶 |
@@ -424,6 +447,21 @@ flowchart LR
 | `guestCheckout` | `submitGuestOrder({ order, storage, call, randomId, randomToken })` | 訂單與相依物件 | 訂單 JSON、`recoveredPrevious` | 兩階段送出與幂等 |
 | `reviews` | `getReviewComposerState({ user, isOwner, authError, orders })` | 身分與訂單 | 可評論狀態 | 決定顯示的提示與預設訂單 |
 | `auth` | `useAuth()` | 無 | AuthContext | 取得登入者與店家旗標 |
+| `orderService` | `cancelGuestOrder(orderId)` | 訂單 ID | 訂單 JSON | 以收據取消 `pending` 單；本機模式直接改 `localStorage` |
+| `orderService` | `myOrders()` | 無 | 訂單陣列 | `my_orders` RPC；查登入顧客跨裝置訂單（最多 100 筆） |
+| `orderService` | `setPaymentStatus(orderId, status)` | 訂單 ID、`PAID`／`UNPAID` | `void` | `set_payment_status` RPC；供 OwnerApp 標記付款狀態 |
+| `CustomerOrderProvider` / `useCustomerOrders` | `refresh()`、`toggleNotify()`、`requestNotification()`、`setPickupRefOverride()` | 無／通知意圖 | `{ orders, notifyEnabled, notificationPermission, ... }` | 合併收據與帳號訂單、5 秒輪詢、狀態變更通知、外帶識別覆寫 |
+| `orderNotify` | `notifyOrderUpdate(order)`、`decideNotifyToggle()`、`playNotifySound()`、`unlockNotifyAudio()`、`readNotifyPref()` | 訂單、通知權限 | 通知結果／開關 | Web Notification＋Web Audio 提示音，`NOTIFY_KEY` 控制開關 |
+| `pickupCountdown` | `getCountdownText(order, now)`、`getCountdownTarget(order)`、`isPreparingStatus()`、`isTerminalStatus()` | 訂單、目前時間 | 倒數文字 | HH:MM 取餐倒數，支援跨午夜，終態停止 |
+| `likes` | `fetchLikeCounts(keys)`、`toggleLike(key)`、`getLikeClientId()` | `menu:{id}`／`review:{id}` key | `{ liked, count }`／計數表 | `like_counts`／`toggle_like` RPC，未設定 Supabase 時以 `localStorage` 備援 |
+| `useLikes` | `useLikes(keys)` | 一組目標 key | `{ likes, counts, toggle }` | 批次取得讚數、樂觀切換並同步遠端 |
+| `favorites` | `readFavorites()`、`saveFavorites(ids)`、`toggleFavorite(id, list)`、`filterFavoriteItems(items, ids)` | 餐點 ID、`localStorage` | 我的最愛 ID 陣列／篩選結果 | `FAVORITES_KEY = 'favorite_menu_ids'` |
+| `orderHistory` | `readRecentOrders()`、`addRecentOrders(orders)`、`buildReorderCart(order, items)`、`buildRestoreCart(order, items)`、`saveReorderCart()`、`restoreCartTarget()` | 訂單、菜單 | 最近 5 筆／可還原購物車 | 首頁「再點一次」與修改訂單載回購物車；略過下架／售完品項 |
+| `menuOptions` | `parseFlavorOptions(item)`、`cartItemKey(id, flavor)`、`parseCartItemKey(key)`、`itemDisplayName(name, flavor)`、`flavorFromOrderItemName()` | 餐點名稱／購物車 key | 口味選項、`id::flavor` key | 多口味分開計入購物車並能由歷史訂單還原 |
+| `menuData` | `MENU_COMBOS`、`mergeCombos(items)`、`isItemAvailable()`、`isItemSoldOut()`、`isComboAvailable(combo, items)` | 店家菜單 | 合併後菜單／可售性 | 套餐（`originalPrice`／`includes`／`tags`）與 `tags`／`isAvailable` 今日售完判斷 |
+| `pickupService` / `pickupSlots` | `findNextAvailableSlot(slots)`、`estimateWaitMinutes(count)`、`SLOT_MINUTES`、`SLOT_CAPACITY` | 排程時段、佇列數 | 最近空位時段／預估分鐘 | 排隊過長時推薦替代預約時段 |
+| `reviewSummary` | `averageRating(reviews)`、`latestReviews(reviews, limit)` | 評論陣列 | 平均星等／最近評論 | 菜單頁與評論頁的摘要統計 |
+| `ReviewBoard` | `filter`、`sort`、`review:${id}` 按讚 key | 評論列表 | 篩選排序後列表 | 全部／5 星／1–3 星／有回覆；最新／評分高到低／低到高 |
 
 ### 2.7 外部介面
 
@@ -622,6 +660,34 @@ sequenceDiagram
 | 店家同時操作同一筆訂單 | 後端狀態機檢查失敗 | 「訂單狀態已變更，請重新整理」 |
 | 顧客清除瀏覽器資料 | 收據遺失，無法查詢或認領舊訂單 | 需聯絡店家協助 |
 
+### 3.7 顧客端延伸功能（SRD 0.4）
+
+**菜單與客製（MEN-08／MEN-10／MEN-11／MEN-12／MAN-04）**
+
+- 購物車可為每個品項填寫單品備註（≤50 字，存於 `items[].note`），整筆訂單另有 `p_note`（≤100 字）；兩者都隨 `submit_guest_order` 送出，並由 `order_json` 回傳為 `note`／`orderNote`，顧客端與店家端皆可見。
+- 品項以 `tags` 顯示徽章、`isAvailable === false` 表示今日售完：售完品項灰階、禁用加購；店家可切換今日售完／恢復供應。多口味品項（如吐司抹醬）由 `menuOptions.cartItemKey` 以 `id::flavor` 形成不同購物車 key，分開計量與計價。
+- 我的最愛以 `favorite_menu_ids` 存於 `localStorage`，`favorites.filterFavoriteItems` 提供「我的最愛」分類頁。套餐由 `menuData.MENU_COMBOS` 定義（`price`、`originalPrice`、`includes`、`tags`），經 `mergeCombos` 合併到顧客端菜單；`isComboAvailable` 會檢查內含品項是否售完，任一售完則整份套餐不可點。
+
+**結帳警示與通知（MEN-14／STA-03）**
+
+- 結帳時若進行中訂單過多仍先顯示排隊警示，並以 `pickupSlots.findNextAvailableSlot` 找出最近有空位的時段推薦給顧客，可一鍵切換為預約時段（原本「返回購物車」與「仍要送出」選項保留）。
+- `CustomerOrderProvider` 每 5 秒輪詢並比對前後狀態；狀態變化時 `orderNotify` 播放提示音，並依瀏覽器通知權限決定是否顯示 Web Notification。首次使用須在使用者手勢中解鎖音訊與要求授權，`breakfast_notify_enabled` 可隨時關閉；背景分頁暫停輪詢。
+
+**歷史、倒數與付款（MEN-09／MEN-12／STA-04／STA-05／STA-06）**
+
+- 已完成訂單會彙入 `breakfast_recent_orders_v1`（最多 5 筆）；首頁「再點一次」以 `orderHistory.buildReorderCart` 還原因口味 key 與單品備註，下架或售完品項略過並提示。
+- 訂單狀態以 `pickupCountdown` 顯示 HH:MM 取餐倒數，可跨午夜，即將到時顯示提醒；`completed`／`rejected`／`cancelled` 等終態即停止。
+- 付款狀態預設 `UNPAID`，由後端 `set_payment_status` 讓店家標記 `PAID`／`UNPAID`，顧客端以 `isPaidOrder` 顯示；多筆進行中訂單由顧客端頁籤切換，共用 `CustomerOrderProvider` 的輪詢結果。佇列與預估仍以內用＋外帶進行中訂單計算（STA-06）。
+
+**取消與修改（MEN-13）**
+
+- 顧客只能取消 `pending` 訂單：前端 `orderService.cancelGuestOrder` 呼叫 `cancel_guest_order` 以收據驗證，寫入 `cancelled`；修改則先取消、再由 `buildRestoreCart` 把品項與備註放回購物車，顧客調整後重新送出，店家接單後即鎖定（詳見 2.3）。
+
+**評論延伸（REV-03／REV-04）**
+
+- 評論列表可依全部／5 星／1–3 星／有店家回覆篩選，並按最新、評分高到低、低到高排序，無結果顯示空狀態；`reviewSummary` 計算平均星等與最近評論摘要。
+- 顧客可對 `review:{id}` 與 `menu:{id}` 按讚／取消，遠端走 `like_counts`／`toggle_like`，未設定 Supabase 時以 `breakfast_likes_v1` 與 `breakfast_like_client_id` 本機備援。
+
 ---
 
 ## <span id="sdd4">4. 使用者畫面設計 (User Interface Design)</span>
@@ -640,10 +706,10 @@ sequenceDiagram
 | 編號 | 畫面 | 路由 | 使用者 | 主要內容 |
 | --- | --- | --- | --- | --- |
 | UI-01 | 顧客首頁 | `/customer` | 顧客 | 店名、登入入口、內用桌號或外帶模式、開始點餐、查看評價 |
-| UI-02 | 菜單與點餐 | `/customer/menu` | 顧客 | 分類導覽、搜尋、餐點卡片、數量加減、購物車浮動列 |
-| UI-03 | 購物車彈窗 | 以 Modal 呈現 | 顧客 | 品項明細、數量調整、刪除、取餐識別、盡快／預約時段、總金額、送出 |
-| UI-04 | 訂單狀態彈窗 | 以 Modal 呈現 | 顧客 | 訂單編號、下單時間、狀態、取餐時間、品項、總金額、重新整理 |
-| UI-05 | 評論頁 | `/customer/reviews` | 顧客 | 平均星等、星等分布、評論列表、撰寫／編輯／刪除、店家回覆 |
+| UI-02 | 菜單與點餐 | `/customer/menu` | 顧客 | 分類導覽、搜尋、餐點卡片、數量加減、購物車浮動列；`tags` 徽章、今日售完灰階禁用、我的最愛分類、口味選項、套餐顯示（`originalPrice`／`includes`）與可售性、餐點按讚與平均星等摘要 |
+| UI-03 | 購物車彈窗 | 以 Modal 呈現 | 顧客 | 品項明細、數量調整、刪除、取餐識別、盡快／預約時段、總金額、送出；單品備註、整筆備註、多口味品項、排隊過長警示與替代時段推薦 |
+| UI-04 | 訂單狀態彈窗 | 以 Modal 呈現 | 顧客 | 訂單編號、下單時間、狀態、取餐時間、品項、總金額、重新整理；多筆進行中訂單頁籤、付款狀態、取餐倒數、通知／提示音開關、pending 取消／修改 |
+| UI-05 | 評論頁 | `/customer/reviews` | 顧客 | 平均星等、星等分布、評論列表、撰寫／編輯／刪除、店家回覆；依星等／有回覆篩選、排序、空狀態、評論按讚與讚數 |
 | UI-06 | 後台登入 | `/admin` | 店家 | 帳號密碼表單（原型）、Google 登入入口（正式版由 OwnerApp 閘門處理） |
 | UI-07 | 即時訂單看板 | `/admin/dashboard` | 店家 | 今日營收、完成筆數、內用／外帶篩選、訂單卡片、接受／婉拒／完成 |
 | UI-08 | 餐點管理 | `/admin/dashboard` 分頁 | 店家 | 新增／編輯表單、分類、價格、描述、圖片上傳與預覽、上下架 |
@@ -815,7 +881,7 @@ erDiagram
 | `order_type` | text | not null，`dine-in`／`takeout` | 取餐方式（舊欄位） |
 | `pickup_type` | text | not null，`asap`／`scheduled` | 盡快或預約 |
 | `pickup_ref` | text | 長度 1–20，可空 | 外帶取餐識別 |
-| `items` | jsonb | not null | 品項快照陣列 |
+| `items` | jsonb | not null | 品項快照陣列，含 `id`、`name`、`price`、`qty`、`subtotal` 與單品備註 `note`（≤50 字） |
 | `total` | numeric | not null，`>= 0` | 後端依品項重新計算 |
 | `status` | text | not null，`pending`／`accepted`／`making`／`completed`／`rejected`／`cancelled` | 訂單狀態（`cancelled` 為顧客取消，與店家婉拒 `rejected` 分開） |
 | `created_at` | timestamptz | not null，預設 `now()` | 建立時間 |
@@ -849,6 +915,27 @@ erDiagram
 | `body` | text | 長度 1–1000 | 回覆內容 |
 | `updated_at` | timestamptz | 預設 `now()` | 更新時間 |
 
+#### `private.menu_document`（菜單文件）
+
+| 欄位 | 型別 | 限制 | 說明 |
+| --- | --- | --- | --- |
+| `id` | integer | PK，`check (id = 1)` | 固定單一文件 |
+| `items` | jsonb | not null，預設 `'[]'`，`jsonb_typeof = 'array'` | 整份菜單 JSON 陣列 |
+| `updated_at` | timestamptz | not null，預設 `now()` | 最後更新時間 |
+
+> 已啟用 RLS，並撤銷 `public`／`anon`／`authenticated` 直接權限；只透過 `get_menu`／`save_menu` RPC 讀寫。
+
+#### `private.likes`（按讚）
+
+| 欄位 | 型別 | 限制 | 說明 |
+| --- | --- | --- | --- |
+| `target_key` | text | not null，`length(trim(...))` 1–100 | 目標 key，形式為 `menu:{id}`／`review:{id}` |
+| `client_id` | uuid | not null | 每位顧客瀏覽器的穩定 UUID（非登入身分） |
+| `created_at` | timestamptz | not null，預設 `now()` | 按讚時間 |
+| — | — | PK `(target_key, client_id)` | 同一目標同一顧客只能有一筆 |
+
+> 已啟用 RLS，並撤銷 `public`／`anon`／`authenticated` 直接權限；只透過 `toggle_like`／`like_counts` RPC 讀寫；未設定 Supabase 時前端以 `localStorage` 備援。
+
 #### 菜單資料（Menu Document）
 
 菜單目前不以正規化資料表保存，而是由 `get_menu`／`save_menu` RPC 以「整份 JSON 陣列」讀寫（`private.menu_document`）。設計上的邏輯結構如下；對應的資料表、函式與 Storage bucket policy 已於 `supabase/schema.sql` 與 `supabase/migrations/` 補齊，並通過整合測試驗證（見 8.7）。
@@ -862,7 +949,13 @@ erDiagram
 | `description` | string | 餐點描述 |
 | `image` | string | 圖片 URL 或 Base64（送出前會上傳取代） |
 | `imagePath` | string | Storage 物件路徑 |
-| `available` | boolean | 是否供應中 |
+| `available` | boolean | 是否供應中；`false` 表示已下架 |
+| `tags` | string[] | 可選；標籤徽章（如「超值」、「人氣」），由 `menuData.js` 定義 |
+| `isAvailable` | boolean | 可選；今日售完狀態，`false` 時灰階並禁用加購；省略視為可供應 |
+| `originalPrice` | number | 套餐專用；原價，與 `price` 優惠價對照顯示 |
+| `includes` | string[] | 套餐專用；內含品項名稱，`isComboAvailable` 據此檢查可售性 |
+
+> 套餐欄位（`originalPrice`、`includes`）目前由前端 `MENU_COMBOS` 靜態定義、經 `mergeCombos` 合併顯示，尚未納入店家後台建立／編輯；`category` 除既有分類外另有前端專用的 `combo`。
 
 ### 5.4 索引設計
 
@@ -895,6 +988,13 @@ erDiagram
 | `reply_review` | 不可 | 可 | 是 | `is_owner()` |
 | `get_menu` | 可 | 可 | 否 | 只讀（已於 `schema.sql` 與 migrations 補齊並通過整合測試） |
 | `save_menu` | 不可 | 可 | 是 | `is_owner()`（已於 `schema.sql` 與 migrations 補齊並通過整合測試） |
+| `guest_orders` | 可 | 可 | 否 | `p_ids`／`p_receipts` 等長且 ≤100；逐筆比對收據雜湊 |
+| `cancel_guest_order` | 可 | 可 | 否 | 收據雜湊＋僅 `pending`；寫入 `cancelled` |
+| `update_guest_order` | 可 | 可 | 否 | 收據雜湊＋僅 `pending`；重驗品項、重算總額 |
+| `my_orders` | 不可 | 可 | 否 | `require_customer()`（Google 身分、非店家）；`customer_id = auth.uid()` |
+| `set_payment_status` | 不可 | 可 | 是 | `is_owner()`＋`p_status in ('UNPAID','PAID')` |
+| `toggle_like` | 可 | 可 | 否 | `target_key` 長度 1–100、`client_id` 不可空 |
+| `like_counts` | 可 | 可 | 否 | 批次 key 彙總；只讀 |
 
 ### 5.6 重要 JSON 結構
 
@@ -907,7 +1007,8 @@ erDiagram
     "name": "原味蛋餅",
     "price": 25,
     "qty": 2,
-    "subtotal": 50
+    "subtotal": 50,
+    "note": "不要蔥"
   }
 ]
 ```
@@ -924,9 +1025,26 @@ erDiagram
     "description": "經典酥脆蛋餅皮",
     "image": "https://<project>.supabase.co/storage/v1/object/public/menu-images/101/....jpg",
     "imagePath": "101/....jpg",
-    "available": true
+    "available": true,
+    "isAvailable": true,
+    "tags": ["人氣"]
   }
 ]
+```
+
+**套餐（前端 `MENU_COMBOS`，經 `mergeCombos` 合併）**
+
+```json
+{
+  "id": 9001,
+  "category": "combo",
+  "name": "元氣蛋餅套餐",
+  "price": 35,
+  "originalPrice": 40,
+  "includes": ["原味蛋餅", "紅茶 (中)"],
+  "tags": ["超值"],
+  "isAvailable": true
+}
 ```
 
 ### 5.7 前端本機資料
@@ -941,6 +1059,14 @@ erDiagram
 | `breakfast_orders` | 未設定 Supabase 時的本機訂單 | 手動清除 |
 | `breakfast_pickup_seq` | 本機模式的每日取餐序號 | 跨日自動重置 |
 | `breakfast_menu` | 本機備用菜單 | 手動清除 |
+| `favorite_menu_ids` | 我的最愛餐點 ID 陣列（`utils/favorites.js`） | 顧客手動移除最愛 |
+| `breakfast_notify_enabled` | 通知開關（`on`／`off`，預設視為開啟，`utils/orderNotify.js`） | 顧客在通知開關切換 |
+| `breakfast_recent_orders_v1` | 最近 5 筆已完成訂單摘要，供首頁「再點一次」使用 | 僅保留最新 5 筆；手動清除 |
+| `breakfast_likes_v1` | 本機按讚狀態（`{ "menu:{id}": true, "review:{id}": true }`） | 顧客取消按讚或清除瀏覽器資料 |
+| `breakfast_like_client_id` | 每位顧客瀏覽器的穩定 UUID，作為 `toggle_like` 的 `p_client_id` | 清除瀏覽器資料後重新產生 |
+| `breakfast_cart_v1:{mode}:{seat}:updatedAt` | 購物車最後更新時間（含再點一次寫入） | 與購物車一起清除 |
+
+> 收據與待送出 key（`breakfast_guest_receipts_v1`、`breakfast_pending_checkout_v1`）已列於上表；`guest_orders` 批次查詢即由前者取得每批最多 100 組 `{ id, receipt }`。
 
 ### 5.8 Storage 結構
 
@@ -1362,6 +1488,8 @@ npm test         # Node Test Runner + PGlite
 | `review-permissions.test.js` | 訪客收據、Google 身分、評論擁有權、店家回覆權限 |
 | `review-composer.test.js` | 單筆／多筆可評論訂單的顯示狀態與提示 |
 
+> SRD 0.4 新增的顧客端功能測試（最愛、口味、備註與再點、取消修改、通知、倒數、時段推薦、Schema 一致性等）見附錄 B。
+
 ---
 
 ## <span id="sdd8">8. 設計議題 (Design Issue)</span>
@@ -1483,10 +1611,23 @@ npm test         # Node Test Runner + PGlite
 | STA-02 即時通知 | 3.1 輪詢、8.1 | 目前以 5 秒輪詢取代推送 |
 | REV-01 發表評分 | 3.5、IF-17 | `ReviewForm.jsx`、`save_review` |
 | REV-02 發表評論 | 3.5、IF-17 | `ReviewForm.jsx`、`save_review` |
+| MEN-08 餐點備註與客製化 | 2.2、3.7、5.3 | `Menu.jsx`、`menuOptions.js`、`migration 20261216_order_notes`；`items[].note`／`p_note` |
+| MEN-09 歷史訂單與再點一次 | 3.7、5.7 | `Home.jsx`、`orderHistory.js`（`buildReorderCart`、`breakfast_recent_orders_v1`） |
+| MEN-10 菜單標籤與今日售完 | 3.7、5.3、IF-08 | `menuData.js`（`tags`／`isAvailable`／`isItemSoldOut`）、`Menu.jsx` |
+| MEN-11 我的最愛收藏 | 3.7、5.7 | `utils/favorites.js`（`favorite_menu_ids`）、`Menu.jsx` |
+| MEN-12 預估取餐倒數 | 2.6、3.7 | `utils/pickupCountdown.js`（`getCountdownText`）、`Menu.jsx` |
+| MEN-13 訂單取消／修改 | 2.3、3.3、3.7 | `orderService.cancelGuestOrder`、`orderHistory.buildRestoreCart`、RPC `cancel_guest_order`／`update_guest_order` |
+| MEN-14 排隊過長替代時段推薦 | 2.4、3.7、8.4 | `pickupSlots.findNextAvailableSlot`、`Menu.jsx` |
+| STA-03 狀態主動提醒 | 3.7、5.7 | `utils/orderNotify.js`、`CustomerOrderProvider.jsx`、`breakfast_notify_enabled` |
+| STA-04 多筆進行中訂單切換 | 3.7、4.2 | `CustomerOrderProvider.jsx`、`Menu.jsx`（訂單頁籤） |
+| STA-05 付款狀態 | IF-28、3.7、5.3、5.5 | `set_payment_status`、`orderTypes.isPaidOrder`、`OwnerApp.jsx` |
+| STA-06 取餐佇列與預估 | 2.4、3.4 | `queue_ahead`、`pickup_schedule`、`pickupSlots.estimateWaitMinutes` |
+| REV-03 評論篩選與排序 | 3.7、4.2 | `ReviewBoard.jsx`（`filter`／`sort`） |
+| REV-04 評論按讚與讚數 | IF-29／IF-30、3.7、5.3、5.5 | `utils/likes.js`、`useLikes.js`、`toggle_like`／`like_counts` |
 | MAN-01 訂單控制 | UI-07、IF-03、IF-04 | `OwnerDashboard.jsx`、`Order.jsx` |
 | MAN-02 菜單上架 | UI-08、IF-09、IF-10 | `owner/Menu.jsx`、`MenuModal.jsx`、`menuService` |
 | MAN-03 月度統計 | UI-07（今日營收）、未來擴充 | 目前僅計算今日營收與完成筆數 |
-| MAN-04 套餐組合 | 未實作 | 未來可擴充菜單 JSON 的 `combo` 結構 |
+| MAN-04 套餐組合 | 3.7、5.3、5.6（顧客端套餐顯示／可售性已完成） | `menuData.js`（`MENU_COMBOS`／`mergeCombos`／`isComboAvailable`，含 `originalPrice`／`includes`／`tags`）；店家端建立與編輯套餐仍列後續 |
 | MAN-05 評論管理 | UI-09、IF-18 | `OwnerDashboard.jsx`、`ReviewBoard.jsx`、`reply_review` |
 | MAN-06 QRCode管理 | UI-10 | `QrCodes.jsx`、`tables.js` |
 | NF-01 150 人同時使用 | 1.5、8.1 | Supabase 託管與輪詢；需壓測驗證 |
@@ -1508,3 +1649,13 @@ npm test         # Node Test Runner + PGlite
 | `pickup-schedule.test.js` | 2.4、3.4、8.4 | 時段清單、容量上限、額滿拒絕 |
 | `review-permissions.test.js` | 2.5、3.5、8.3 | 訪客收據、Google 身分、評論擁有權、店家回覆 |
 | `review-composer.test.js` | 3.5、4.4 | 單筆／多筆可評論訂單的提示與預設選擇 |
+| `customer-features.test.js` | 3.7、4.2 | 顧客端延伸功能的綜合驗證（最愛、口味、售完、套餐） |
+| `favorites.test.js` | 3.7、5.7 | 我的最愛讀寫、去重與篩選 |
+| `menu-options.test.js` | 2.6、3.7 | 口味解析、`id::flavor` key 與名稱還原 |
+| `order-notes-reorder.test.js` | 2.2、3.7 | 單品／整筆備註與「再點一次」購物車還原 |
+| `guest-cancel-modify.test.js` | 2.3、3.3、3.7 | pending 取消與修改載回購物車、非 pending 拒絕 |
+| `order-notify.test.js` | 3.7、5.7 | 通知開關決策、權限請求與提示音 |
+| `pickup-countdown.test.js` | 3.7 | 取餐倒數文字、跨午夜與終態停止 |
+| `pickup-recommendation.test.js` | 3.7、8.4 | 排隊過長時替代時段推薦 |
+| `owner-demo-auth.test.js` | 8.8 | 原型後台示範帳密判斷 |
+| `schema-migrations.test.js` | 5.3、8.7 | `schema.sql` 與 migrations 的一致性 |

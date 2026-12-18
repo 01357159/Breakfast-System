@@ -6,7 +6,7 @@ import { ORDER_TYPE, TAKEOUT_SEAT, normalizeOrderType } from '../../data/orderTy
 import { getMenu, mergeCombos } from '../../data/menuData';
 import { getRemoteMenu } from '../../data/menuService';
 import { myOrders } from '../../data/orderService';
-import { readRecentOrders, addRecentOrders, buildReorderCart, saveReorderCart } from '../../data/orderHistory';
+import { readRecentOrders, addRecentOrders, buildReorderCart, saveReorderCart, readSavedCartCount } from '../../data/orderHistory';
 import { buildCustomerQuery, homeCustomerQuery } from '../../data/customerNav';
 import './css/Home.css';
 
@@ -68,6 +68,10 @@ export default function Home() {
     const isReorderTakeout = reorderType === ORDER_TYPE.TAKEOUT;
     // 內用一律使用目前 QR／頁面的桌號，避免送到歷史訂單的舊桌；外帶沿用歷史取餐識別。
     const reorderSeat = isReorderTakeout ? TAKEOUT_SEAT : seatNumber;
+    const existingCount = readSavedCartCount({ orderType: reorderType, seat: reorderSeat });
+    if (existingCount > 0 && !window.confirm(
+      `購物車已有 ${existingCount} 項餐點，再點一次會覆蓋原本的購物車內容。\n確定要覆蓋嗎？`,
+    )) return;
     const saved = saveReorderCart({ orderType: reorderType, seat: reorderSeat, cart });
     if (!saved) {
       window.alert('無法寫入購物車，請重新點選餐點。');

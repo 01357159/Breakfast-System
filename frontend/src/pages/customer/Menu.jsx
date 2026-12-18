@@ -13,6 +13,7 @@ import { ORDER_TYPE, ORDER_MODE, TAKEOUT_SEAT, normalizeOrderType, normalizeMode
 import { supabase, rpc } from '../../lib/supabase';
 import { useAuth } from '../../auth/authContext';
 import { useCustomerOrders } from './customerOrderContext';
+import { useEscapeKey } from '../../utils/useEscapeKey';
 import { useLikes } from '../../utils/useLikes';
 import { isPreparingStatus, getCountdownText, getCountdownTarget } from '../../utils/pickupCountdown';
 import { readFavorites, saveFavorites, toggleFavorite, isFavorite, filterFavoriteItems } from '../../utils/favorites';
@@ -123,6 +124,8 @@ export default function Menu() {
   const {
     orders: myOrders,
     refresh: refreshContextOrders,
+    ordersError,
+    clearLocalData,
     notifyEnabled,
     notificationPermission,
     requestNotification,
@@ -772,7 +775,10 @@ export default function Menu() {
       setOrderError(`以下品項已售完或下架，請先從購物車移除後再送出：${activeUnavailableNames.join('、')}`);
       return;
     }
-    if (totalCount === 0) return;
+    if (totalCount === 0) {
+      setOrderError('購物車是空的，請先選擇餐點');
+      return;
+    }
 
     const checkoutMode = isTakingOutSub ? ORDER_MODE.TAKEOUT : mode;
     const canCombine = checkoutMode === ORDER_MODE.DINE_IN && subCount > 0;
@@ -967,6 +973,18 @@ export default function Menu() {
     setRecommendedSlot(null);
     setIsCartOpen(true);
   };
+
+  // 收據毀損或訂單讀取失敗時，讓顧客清除本機收據後重新讀取。
+  const handleClearLocalReceipts = async () => {
+    if (!window.confirm('清除本機訂單收據後，此裝置將無法查看先前未完成的訂單。\n確定要清除並重新開始嗎？')) return;
+    setOrderError('');
+    try { await clearLocalData(); }
+    catch (error) { setOrderError(error.message); }
+  };
+
+  useEscapeKey(() => setPlacedOrder(null), Boolean(placedOrder));
+  useEscapeKey(handleBackFromQueueWarning, isQueueWarningOpen);
+  useEscapeKey(() => setIsStatusOpen(false), isStatusOpen);
 
   const activeOrder = myOrders.find(order => order.orderId === selectedOrderId) || myOrders[0] || null;
 
@@ -1298,9 +1316,15 @@ export default function Menu() {
       {/* 6. 送出成功畫面 */}
       {placedOrder && (
         <div className="cart-modal-overlay" onClick={() => setPlacedOrder(null)}>
-          <div className="cart-modal-content order-success" onClick={e => e.stopPropagation()}>
+          <div
+            className="cart-modal-content order-success"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="order-success-title"
+            onClick={e => e.stopPropagation()}
+          >
             <div className="order-success-icon" aria-hidden="true">🎉</div>
-            <h3>訂單已送出！</h3>
+            <h3 id="order-success-title">訂單已送出！</h3>
             <p className="order-success-sub">店家接單後即可在「訂單記錄」查看製作進度</p>
 
             <dl className="order-success-list">
@@ -1420,9 +1444,15 @@ export default function Menu() {
       {/* 7. 訂單記錄面板 */}
       {isStatusOpen && (
         <div className="cart-modal-overlay" onClick={() => setIsStatusOpen(false)}>
-          <div className="cart-modal-content" onClick={e => e.stopPropagation()}>
+          <div
+            className="cart-modal-content"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="order-status-title"
+            onClick={e => e.stopPropagation()}
+          >
             <div className="cart-modal-header">
-              <h3>📋 訂單狀態</h3>
+              <h3 id="order-status-title">📋 訂單狀態</h3>
               <div className="order-status-header-actions">
                 {notificationPermission === 'unsupported' ? (
                   <button
@@ -1484,6 +1514,18 @@ export default function Menu() {
 
             <div className="cart-items-list order-status-list">
               {orderError && <p role="alert" className="order-status-error">{orderError}</p>}
+              {ordersError && (
+                <div role="alert" className="order-status-error">
+                  <p>讀取訂單紀錄失敗：{ordersError}</p>
+                  <button
+                    type="button"
+                    className="order-action-btn danger"
+                    onClick={handleClearLocalReceipts}
+                  >
+                    清除本機收據重新開始
+                  </button>
+                </div>
+              )}
               {myOrders.length === 0 ? (
                 <p className="order-status-empty">目前沒有訂單紀錄</p>
               ) : (
