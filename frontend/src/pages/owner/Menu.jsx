@@ -163,7 +163,9 @@ export default function Menu({
             <div className="menu-admin-info">
               <strong>{item.name}</strong>
               <span>NT$ {item.price}</span>
-              <span>
+              <span className={item.available === false
+                ? 'menu-status is-off'
+                : item.isAvailable === false ? 'menu-status is-soldout' : 'menu-status is-on'}>
                 {item.available === false
                   ? '已下架'
                   : item.isAvailable === false ? '今日售完' : '供應中'}
@@ -173,6 +175,7 @@ export default function Menu({
             <div className="menu-admin-actions">
               <button
                 type="button"
+                className="menu-action-edit"
                 onClick={() => handleEditMenu(item)}
               >
                 編輯
@@ -180,6 +183,7 @@ export default function Menu({
 
               <button
                 type="button"
+                className="menu-action-toggle"
                 onClick={() => handleToggleMenu(item.id)}
               >
                 {item.available === false ? '重新上架' : '下架'}
@@ -187,6 +191,7 @@ export default function Menu({
 
               <button
                 type="button"
+                className="menu-action-soldout"
                 onClick={() => handleToggleSoldOut(item.id)}
               >
                 {item.isAvailable === false ? '恢復供應' : '今日售完'}

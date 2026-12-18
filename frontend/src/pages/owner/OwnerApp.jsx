@@ -404,7 +404,7 @@ function OwnerDashboard({ onLogout }) {
                   {order.status === 'pending' && (
                     <>
                       <button disabled={busyOrder === order.orderId}
-                        onClick={() => updateStatus(order.orderId, 'accepted')}>
+                        className="accept-button" onClick={() => updateStatus(order.orderId, 'accepted')}>
                         接受訂單
                       </button>
                       <button disabled={busyOrder === order.orderId}
@@ -415,7 +415,7 @@ function OwnerDashboard({ onLogout }) {
                   )}
                   {(order.status === 'accepted' || order.status === 'making') && (
                     <button disabled={busyOrder === order.orderId}
-                      onClick={() => updateStatus(order.orderId, 'completed')}>
+                      className="complete-button" onClick={() => updateStatus(order.orderId, 'completed')}>
                       完成訂單
                     </button>
                   )}

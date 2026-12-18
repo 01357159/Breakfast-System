@@ -1,5 +1,5 @@
-
-.menu-modal-backdrop {
+/* 編輯餐點 Modal */
+.owner-page .menu-modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -7,23 +7,32 @@
   justify-content: center;
   align-items: center;
   padding: 20px;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(42, 33, 27, 0.55);
   overflow-y: auto;
 }
 
-.menu-modal {
+.owner-page .menu-modal {
   width: 100%;
   max-width: 520px;
   max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   overflow-y: auto;
   box-sizing: border-box;
   padding: 24px;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-lg, 18px);
+  background: var(--surface-raised, #ffffff);
+  color: var(--ink, #2a211b);
+  box-shadow: var(--shadow-lg, 0 16px 40px rgba(74, 47, 24, 0.16));
 }
 
-.menu-modal-header {
+.owner-page .menu-modal *,
+.owner-page .menu-modal *::before,
+.owner-page .menu-modal *::after {
+  box-sizing: border-box;
+}
+
+.owner-page .menu-modal-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -31,51 +40,82 @@
   margin-bottom: 20px;
 }
 
-.menu-modal-header h2 {
+.owner-page .menu-modal-header h2 {
   margin: 0;
-  color: #1f2937;
+  font-size: 20px;
+  color: var(--ink, #2a211b);
 }
 
-.menu-modal-close {
-  border: 0;
+.owner-page .menu-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill, 999px);
   background: transparent;
-  color: #6b7280;
-  font-size: 28px;
+  color: var(--ink-soft, #5c5046);
+  font-size: 26px;
+  line-height: 1;
   cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
-.menu-modal-form {
+.owner-page .menu-modal-close:hover {
+  background: var(--brand-soft, #ffe8d4);
+  color: var(--brand-ink, #8c2f0a);
+}
+
+.owner-page .menu-modal-close:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .menu-modal-form {
   display: grid;
   gap: 16px;
 }
 
-.menu-modal-form label {
+.owner-page .menu-modal-form label {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: #374151;
+  color: var(--ink-soft, #5c5046);
   font-size: 14px;
   font-weight: 600;
 }
 
-.menu-modal-form input,
-.menu-modal-form select {
+.owner-page .menu-modal-form input:not(.menu-modal-image-input),
+.owner-page .menu-modal-form select {
   width: 100%;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface, #fffdf9);
+  color: var(--ink, #2a211b);
   font: inherit;
   font-weight: 400;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.menu-modal-form input:focus,
-.menu-modal-form select:focus {
-  outline: 2px solid #93c5fd;
-  border-color: #2563eb;
+.owner-page .menu-modal-form input:not(.menu-modal-image-input):focus,
+.owner-page .menu-modal-form select:focus {
+  border-color: var(--brand, #d9480f);
+  box-shadow: 0 0 0 3px rgba(217, 72, 15, 0.18);
+  outline: none;
 }
 
-.menu-modal-actions {
+.owner-page .menu-modal-form input:not(.menu-modal-image-input):focus-visible,
+.owner-page .menu-modal-form select:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .menu-modal-actions {
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
@@ -83,65 +123,107 @@
   margin-top: 8px;
 }
 
-.menu-modal-actions button {
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 8px;
-  background: #6b7280;
-  color: white;
+.owner-page .menu-modal-actions button {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-raised, #ffffff);
+  color: var(--ink, #2a211b);
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
-.menu-modal-actions button[type="submit"] {
-  background: #2563eb;
+.owner-page .menu-modal-actions button:hover {
+  background: var(--brand-soft, #ffe8d4);
+  border-color: var(--brand, #d9480f);
+  color: var(--brand-ink, #8c2f0a);
 }
 
-@media (max-width: 600px) {
-  .menu-modal {
-    padding: 18px;
-  }
+.owner-page .menu-modal-actions button[type="submit"] {
+  background: var(--brand-strong, #b93a0b);
+  border-color: var(--brand-strong, #b93a0b);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(185, 58, 11, 0.22);
 }
 
+.owner-page .menu-modal-actions button[type="submit"]:hover {
+  background: #9d310a;
+  border-color: #9d310a;
+  color: #ffffff;
+}
+
+.owner-page .menu-modal-actions button:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .menu-modal .menu-message {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--danger-soft, #fdecec);
+  color: var(--danger, #c92a2a);
+  font-size: 14px;
+  font-weight: 600;
+}
 
 /* 編輯餐點的圖片欄位 */
-.menu-modal-image-field {
+.owner-page .menu-modal-image-field {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
 }
 
-.menu-modal-image-label {
-  color: #374151;
+.owner-page .menu-modal-image-label {
+  color: var(--ink-soft, #5c5046);
   font-size: 14px;
   font-weight: 600;
 }
 
-.menu-modal-image-input {
-  display: none;
+.owner-page .menu-modal-image-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.menu-modal-image-upload-button {
-  display: inline-flex !important;
+.owner-page .menu-modal-image-field label.menu-modal-image-upload-button {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 9px 14px;
-  border: 0;
-  border-radius: 8px;
-  background: #2563eb;
-  color: #ffffff !important;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--brand-strong, #b93a0b);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--brand-strong, #b93a0b);
+  color: #ffffff;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.menu-modal-image-upload-button:hover {
-  background: #1d4ed8;
+.owner-page .menu-modal-image-field label.menu-modal-image-upload-button:hover {
+  background: #9d310a;
+  border-color: #9d310a;
+}
+
+.owner-page .menu-modal-image-input:focus-visible + .menu-modal-image-upload-button {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
 }
 
 /* 圖片預覽 */
-.menu-modal-image-preview {
+.owner-page .menu-modal-image-preview {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -149,26 +231,69 @@
   margin-top: 8px;
 }
 
-.menu-modal-image-preview img {
+.owner-page .menu-modal-image-preview img {
   width: 160px;
   height: 120px;
+  max-width: 100%;
   object-fit: cover;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-md, 12px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(74, 47, 24, 0.08));
 }
 
 /* 移除圖片按鈕 */
-.menu-modal-image-preview button {
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: #dc2626;
-  color: white;
+.owner-page .menu-modal-image-preview button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--danger, #c92a2a);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--danger, #c92a2a);
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.menu-modal-image-error {
+.owner-page .menu-modal-image-preview button:hover {
+  background: #a61e1e;
+  border-color: #a61e1e;
+}
+
+.owner-page .menu-modal-image-preview button:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .menu-modal-image-error {
   margin: 0;
-  color: #dc2626;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--danger-soft, #fdecec);
+  color: var(--danger, #c92a2a);
   font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .owner-page .menu-modal-backdrop {
+    padding: 12px;
+  }
+
+  .owner-page .menu-modal {
+    padding: 18px;
+    max-height: calc(100dvh - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .owner-page .menu-modal-close,
+  .owner-page .menu-modal-form input,
+  .owner-page .menu-modal-form select,
+  .owner-page .menu-modal-actions button,
+  .owner-page .menu-modal-image-upload-button,
+  .owner-page .menu-modal-image-preview button {
+    transition-duration: 0.01ms !important;
+  }
 }

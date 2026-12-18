@@ -1445,7 +1445,7 @@ export default function Menu() {
       {isStatusOpen && (
         <div className="cart-modal-overlay" onClick={() => setIsStatusOpen(false)}>
           <div
-            className="cart-modal-content"
+            className="cart-modal-content order-status-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="order-status-title"

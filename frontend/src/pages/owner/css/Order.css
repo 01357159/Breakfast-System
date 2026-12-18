@@ -1,121 +1,243 @@
-
-.owner-panel-heading {
+/* 訂單管理面板（與 OwnerApp 共用 .order-card 樣式，重複定義保持兩檔一致） */
+.owner-page .owner-panel-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
-.owner-panel-heading h2 {
+.owner-page .owner-panel-heading h2 {
   margin: 0;
+  font-size: 20px;
+  color: var(--ink, #2a211b);
 }
 
-.order-card {
+.owner-page .owner-panel-heading button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface, #fffdf9);
+  color: var(--ink-soft, #5c5046);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.owner-page .owner-panel-heading button:hover {
+  background: var(--brand-soft, #ffe8d4);
+  border-color: var(--brand, #d9480f);
+  color: var(--brand-ink, #8c2f0a);
+}
+
+.owner-page .owner-panel-heading button:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .order-card {
   padding: 18px;
   margin-bottom: 16px;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-raised, #ffffff);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(74, 47, 24, 0.08));
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+  overflow-wrap: anywhere;
 }
 
-.order-card h3 {
-  margin-top: 0;
+.owner-page .order-card:hover {
+  border-color: var(--line-strong, #d9c7ae);
+  box-shadow: var(--shadow-md, 0 6px 20px rgba(74, 47, 24, 0.10));
 }
 
-.order-items {
-  padding: 8px 12px;
+.owner-page .order-card h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: var(--ink, #2a211b);
+  overflow-wrap: anywhere;
+}
+
+.owner-page .order-card p {
+  margin: 4px 0;
+  color: var(--ink-soft, #5c5046);
+  font-size: 14px;
+}
+
+.owner-page .order-items {
+  padding: 10px 14px;
   margin: 12px 0;
-  background: #f8fafc;
-  border-radius: 8px;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--bg, #fbf6ec);
 }
 
-.order-items p {
+.owner-page .order-items p {
   margin: 6px 0;
+  color: var(--ink, #2a211b);
+  font-size: 14px;
 }
 
-.order-total {
-  font-weight: bold;
-  color: #c2410c;
+.owner-page .order-total {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--brand-ink, #8c2f0a);
 }
 
-.order-actions {
+.owner-page .order-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 10px;
+  margin-top: 14px;
 }
 
-.order-actions button,
-.owner-panel-heading button {
-  padding: 10px 14px;
-  border: 0;
-  border-radius: 8px;
-  background: #2563eb;
-  color: white;
+.owner-page .order-actions button {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-raised, #ffffff);
+  color: var(--ink, #2a211b);
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.order-actions .reject-button {
-  background: #dc2626;
+.owner-page .order-actions button:hover:not(:disabled) {
+  background: var(--brand-soft, #ffe8d4);
+  border-color: var(--brand, #d9480f);
+  color: var(--brand-ink, #8c2f0a);
 }
 
-.order-actions button:disabled {
-  opacity: .5;
+.owner-page .order-actions button:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .order-actions .accept-button {
+  background: var(--brand-strong, #b93a0b);
+  border-color: var(--brand-strong, #b93a0b);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(185, 58, 11, 0.22);
+}
+
+.owner-page .order-actions .accept-button:hover:not(:disabled) {
+  background: #9d310a;
+  border-color: #9d310a;
+  color: #ffffff;
+}
+
+.owner-page .order-actions .complete-button {
+  background: var(--green, #2f7d4f);
+  border-color: var(--green, #2f7d4f);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(47, 125, 79, 0.22);
+}
+
+.owner-page .order-actions .complete-button:hover:not(:disabled) {
+  background: #256540;
+  border-color: #256540;
+  color: #ffffff;
+}
+
+.owner-page .order-actions .reject-button {
+  background: var(--danger, #c92a2a);
+  border-color: var(--danger, #c92a2a);
+  color: #ffffff;
+}
+
+.owner-page .order-actions .reject-button:hover:not(:disabled) {
+  background: #a61e1e;
+  border-color: #a61e1e;
+  color: #ffffff;
+}
+
+.owner-page .order-actions button:disabled {
+  opacity: 0.55;
   cursor: wait;
 }
 
-.empty-message {
-  padding: 32px 12px;
+.owner-page .empty-message {
+  padding: 36px 16px;
+  margin: 0;
+  border: 1px dashed var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface, #fffdf9);
   text-align: center;
-  color: #6b7280;
+  color: var(--ink-soft, #5c5046);
+  font-size: 15px;
 }
 
 /* 訂單狀態分頁 */
-.order-status-tabs {
+.owner-order-status-tabs {
   margin-top: 8px;
   margin-bottom: 24px;
 }
 
-.order-status-tabs button {
-  transition: background-color 0.2s ease, color 0.2s ease;
+.owner-order-status-tabs button {
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 /* 訂單分頁中的空白提示 */
-.order-status-tabs + .empty-message {
+.owner-order-status-tabs + .empty-message {
   margin: 0;
-  border-radius: 10px;
-  background: #f8fafc;
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface, #fffdf9);
 }
 
-.order-parent-badge {
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #fff7ed;
-  color: #c2410c;
+.owner-page .order-parent-badge {
+  margin-left: 0;
+  padding: 4px 10px;
+  border: 1px solid #f0b48c;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--brand-soft, #ffe8d4);
+  color: var(--brand-ink, #8c2f0a);
   font-size: 11px;
+  font-weight: 700;
 }
 
-.order-pickup-no {
+.owner-page .order-pickup-no {
+  display: inline-block;
   margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #dcfce7;
-  color: #15803d;
+  padding: 3px 10px;
+  border: 1px solid #bfe0cc;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--green-soft, #e6f4ec);
+  color: #24663f;
   font-weight: 700;
   font-size: 12px;
 }
 
-.order-item-note {
-  color: #9a3412;
+.owner-page .order-item-note {
+  color: var(--brand-ink, #8c2f0a);
   font-size: 12px;
+  font-weight: 600;
 }
 
-.order-order-note {
+.owner-page .order-order-note {
   margin: 8px 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #fff7ed;
-  color: #9a3412;
+  padding: 8px 12px;
+  border-left: 3px solid var(--brand, #d9480f);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--brand-soft, #ffe8d4);
+  color: var(--brand-ink, #8c2f0a);
   font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .owner-page .order-actions button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .owner-page .order-card,
+  .owner-order-status-tabs button {
+    transition-duration: 0.01ms !important;
+  }
 }

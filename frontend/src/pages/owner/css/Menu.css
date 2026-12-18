@@ -1,167 +1,277 @@
-
-.menu-admin {
+/* 後台菜單管理 */
+.owner-page .menu-admin {
   margin-bottom: 24px;
   padding: 24px;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: white;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-lg, 18px);
+  background: var(--surface-raised, #ffffff);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(74, 47, 24, 0.08));
 }
 
-.menu-admin h2 {
-  margin-top: 0;
-  margin-bottom: 20px;
-  color: #1f2937;
+.owner-page .menu-admin h2 {
+  margin: 0 0 20px;
+  font-size: 20px;
+  color: var(--ink, #2a211b);
 }
 
-.menu-admin h3 {
-  margin: 24px 0 12px;
+.owner-page .menu-admin h3 {
+  margin: 28px 0 12px;
+  font-size: 16px;
+  color: var(--ink, #2a211b);
 }
 
-.menu-form {
+.owner-page .menu-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
-.menu-form label {
+.owner-page .menu-form label {
   display: flex;
   flex-direction: column;
   gap: 6px;
   font-size: 14px;
   font-weight: 600;
-  color: #374151;
+  color: var(--ink-soft, #5c5046);
 }
 
-.menu-form input,
-.menu-form select {
+.owner-page .menu-form input:not(.menu-image-input),
+.owner-page .menu-form select {
   width: 100%;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface, #fffdf9);
+  color: var(--ink, #2a211b);
   font: inherit;
   font-weight: 400;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.menu-form input:focus,
-.menu-form select:focus {
-  outline: 2px solid #93c5fd;
-  border-color: #2563eb;
+.owner-page .menu-form input:not(.menu-image-input)::placeholder {
+  color: #9a8a7a;
 }
 
-.menu-form-actions,
-.menu-admin-actions {
+.owner-page .menu-form input:not(.menu-image-input):focus,
+.owner-page .menu-form select:focus {
+  border-color: var(--brand, #d9480f);
+  box-shadow: 0 0 0 3px rgba(217, 72, 15, 0.18);
+  outline: none;
+}
+
+.owner-page .menu-form input:not(.menu-image-input):focus-visible,
+.owner-page .menu-form select:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .menu-form-actions,
+.owner-page .menu-admin-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.menu-form-actions button,
-.menu-admin-actions button {
-  padding: 9px 14px;
-  border: 0;
-  border-radius: 8px;
-  background: #2563eb;
-  color: white;
+.owner-page .menu-form-actions button,
+.owner-page .menu-admin-actions button {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-raised, #ffffff);
+  color: var(--ink, #2a211b);
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.menu-form-actions button[type="button"] {
-  background: #6b7280;
+.owner-page .menu-form-actions button:hover,
+.owner-page .menu-admin-actions button:hover {
+  background: var(--brand-soft, #ffe8d4);
+  border-color: var(--brand, #d9480f);
+  color: var(--brand-ink, #8c2f0a);
 }
 
-.menu-admin-list {
+.owner-page .menu-form-actions button:focus-visible,
+.owner-page .menu-admin-actions button:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+/* 主要動作：儲存／新增、編輯 */
+.owner-page .menu-form-actions button[type="submit"],
+.owner-page .menu-admin-actions .menu-action-edit {
+  background: var(--brand-strong, #b93a0b);
+  border-color: var(--brand-strong, #b93a0b);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(185, 58, 11, 0.22);
+}
+
+.owner-page .menu-form-actions button[type="submit"]:hover,
+.owner-page .menu-admin-actions .menu-action-edit:hover {
+  background: #9d310a;
+  border-color: #9d310a;
+  color: #ffffff;
+}
+
+.owner-page .menu-form-actions button[type="button"] {
+  background: var(--surface-raised, #ffffff);
+  border-color: var(--line-strong, #d9c7ae);
+  color: var(--ink, #2a211b);
+}
+
+.owner-page .menu-form-actions button[type="button"]:hover {
+  background: var(--brand-soft, #ffe8d4);
+  border-color: var(--brand, #d9480f);
+  color: var(--brand-ink, #8c2f0a);
+}
+
+/* 今日售完／恢復供應：琥珀色提示 */
+.owner-page .menu-admin-actions .menu-action-soldout {
+  border-color: #e7c78a;
+  background: var(--amber-soft, #fef3c7);
+  color: #7a4a06;
+}
+
+.owner-page .menu-admin-actions .menu-action-soldout:hover {
+  border-color: #c7921a;
+  background: #fde8a3;
+  color: #6b4a05;
+}
+
+.owner-page .menu-admin-list {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
-.menu-admin-item {
+.owner-page .menu-admin-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  padding: 14px;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface, #fffdf9);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.menu-admin-info {
+.owner-page .menu-admin-item:hover {
+  border-color: var(--line-strong, #d9c7ae);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(74, 47, 24, 0.08));
+}
+
+.owner-page .menu-admin-info {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 4px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.menu-admin-info span {
-  color: #6b7280;
+.owner-page .menu-admin-info strong {
+  font-size: 16px;
+  color: var(--ink, #2a211b);
+}
+
+.owner-page .menu-admin-info span {
+  color: var(--ink-soft, #5c5046);
   font-size: 14px;
 }
 
-@media (max-width: 600px) {
-  .menu-admin {
-    padding: 16px;
-  }
-
-  .menu-form {
-    grid-template-columns: 1fr;
-  }
-
-  .menu-admin-item {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+/* 供應狀態徽章 */
+.owner-page .menu-admin-info .menu-status {
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill, 999px);
+  font-size: 12px;
+  font-weight: 700;
 }
 
+.owner-page .menu-admin-info .menu-status.is-on {
+  border-color: #bfe0cc;
+  background: var(--green-soft, #e6f4ec);
+  color: #24663f;
+}
+
+.owner-page .menu-admin-info .menu-status.is-off {
+  border-color: var(--line-strong, #d9c7ae);
+  background: #f1ebe2;
+  color: var(--ink-soft, #5c5046);
+}
+
+.owner-page .menu-admin-info .menu-status.is-soldout {
+  border-color: #e7c78a;
+  background: var(--amber-soft, #fef3c7);
+  color: #7a4a06;
+}
 
 /* 餐點圖片欄位 */
-.menu-image-field {
+.owner-page .menu-image-field {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
 }
 
-.menu-image-label {
+.owner-page .menu-image-label {
   font-size: 14px;
   font-weight: 600;
-  color: #374151;
+  color: var(--ink-soft, #5c5046);
 }
 
-/* 隱藏瀏覽器原生檔案選擇按鈕 */
-.menu-image-input {
-  display: none;
+/* 隱藏原生檔案選擇按鈕但保留鍵盤可聚焦 */
+.owner-page .menu-image-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-/* 選擇圖片按鈕 */
-.menu-image-upload-button {
+.owner-page .menu-image-field label.menu-image-upload-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 9px 14px;
-  border: 0;
-  border-radius: 8px;
-  background: #2563eb;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--brand-strong, #b93a0b);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--brand-strong, #b93a0b);
   color: #ffffff;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.menu-image-upload-button:hover {
-  background: #1d4ed8;
+.owner-page .menu-image-field label.menu-image-upload-button:hover {
+  background: #9d310a;
+  border-color: #9d310a;
+}
+
+.owner-page .menu-image-input:focus-visible + .menu-image-upload-button {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
 }
 
 /* 新增餐點按鈕向下對齊圖片欄位 */
-.menu-form-actions {
+.owner-page .menu-form-actions {
   align-self: end;
   padding-bottom: 0;
 }
 
 /* 圖片預覽 */
-.menu-image-preview {
+.owner-page .menu-image-preview {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -169,25 +279,81 @@
   margin-top: 8px;
 }
 
-.menu-image-preview img {
+.owner-page .menu-image-preview img {
   width: 160px;
   height: 120px;
+  max-width: 100%;
   object-fit: cover;
-  border-radius: 10px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-md, 12px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(74, 47, 24, 0.08));
 }
 
-.menu-image-preview button {
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: #dc2626;
-  color: white;
+.owner-page .menu-image-preview button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--danger, #c92a2a);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--danger, #c92a2a);
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.menu-image-error {
+.owner-page .menu-image-preview button:hover {
+  background: #a61e1e;
+  border-color: #a61e1e;
+}
+
+.owner-page .menu-image-preview button:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .menu-image-error {
   margin: 0;
-  color: #dc2626;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--danger-soft, #fdecec);
+  color: var(--danger, #c92a2a);
   font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .owner-page .menu-admin {
+    padding: 16px;
+  }
+
+  .owner-page .menu-form {
+    grid-template-columns: 1fr;
+  }
+
+  .owner-page .menu-admin-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .owner-page .menu-admin-actions {
+    width: 100%;
+  }
+
+  .owner-page .menu-admin-actions button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .owner-page .menu-admin-item,
+  .owner-page .menu-form input,
+  .owner-page .menu-form select,
+  .owner-page .menu-form-actions button,
+  .owner-page .menu-admin-actions button,
+  .owner-page .menu-image-upload-button,
+  .owner-page .menu-image-preview button {
+    transition-duration: 0.01ms !important;
+  }
 }

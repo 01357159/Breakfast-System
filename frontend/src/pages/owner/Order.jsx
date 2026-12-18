@@ -49,7 +49,7 @@ export default function Order({
       </div>
 
       {/* 訂單狀態分頁 */}
-      <nav className="owner-tabs order-status-tabs">
+      <nav className="owner-tabs owner-order-status-tabs">
         {ORDER_TABS.map((tab) => (
           <button
             key={tab.id}
@@ -127,6 +127,7 @@ export default function Order({
                   <button
                     type="button"
                     disabled={busyOrder === order.orderId}
+                    className="accept-button"
                     onClick={() =>
                       updateStatus(order.orderId, 'accepted')
                     }
@@ -151,6 +152,7 @@ export default function Order({
                 <button
                   type="button"
                   disabled={busyOrder === order.orderId}
+                  className="complete-button"
                   onClick={() =>
                     updateStatus(order.orderId, 'completed')
                   }

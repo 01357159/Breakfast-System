@@ -1,176 +1,305 @@
+/* owner1 即時訂單看板（全部 scope 在 .dashboard-container，避免與 owner 後台樣式互相覆蓋） */
 .dashboard-container {
-  padding: 20px;
-  background-color: #f8f9fa;
   min-height: 100vh;
-  font-family: sans-serif;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--bg, #fbf6ec);
+  color: var(--ink, #2a211b);
+  font-family: var(--font-sans, "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif);
+  line-height: 1.6;
+  text-align: left;
 }
 
-.dashboard-header {
+.dashboard-container *,
+.dashboard-container *::before,
+.dashboard-container *::after {
+  box-sizing: border-box;
+}
+
+.dashboard-container .dashboard-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: white;
-  padding: 15px 25px;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-  margin-bottom: 25px;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-width: 1200px;
+  margin: 0 auto 24px;
+  padding: 18px 24px;
+  border-radius: var(--radius-lg, 18px);
+  border-bottom: 4px solid var(--brand, #d9480f);
+  background: linear-gradient(135deg, #3a2a20 0%, #2a211b 100%);
+  box-shadow: var(--shadow-md, 0 6px 20px rgba(74, 47, 24, 0.10));
+  color: #fff8f0;
 }
 
-.dashboard-header h1 {
+.dashboard-container .dashboard-header h1 {
   margin: 0;
-  font-size: 1.4rem;
-  color: #333;
+  font-size: 22px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: #fff8f0;
 }
 
-.store-status-badge {
-  display: flex;
+.dashboard-container .store-status-badge {
+  display: inline-flex;
   align-items: center;
-  background: #e6f4ea;
-  color: #137333;
-  padding: 6px 12px;
-  border-radius: 20px;
-  font-weight: bold;
-  font-size: 0.9rem;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--green-soft, #e6f4ec);
+  color: #24663f;
+  font-weight: 700;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
-.store-status-badge .dot {
-  width: 8px;
-  height: 8px;
-  background-color: #34a853;
+.dashboard-container .store-status-badge .dot {
+  width: 9px;
+  height: 9px;
+  margin-right: 0;
   border-radius: 50%;
-  margin-right: 8px;
-  animation: pulse 1.5px infinite;
+  background-color: var(--green, #2f7d4f);
+  animation: merchant-dot-pulse 1.8s ease-in-out infinite;
 }
 
-.dashboard-main h2 {
-  margin-bottom: 15px;
-  color: #444;
+@keyframes merchant-dot-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(47, 125, 79, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(47, 125, 79, 0);
+  }
+}
+
+.dashboard-container .dashboard-main {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.dashboard-container .dashboard-main h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+  color: var(--ink, #2a211b);
 }
 
 /* 訂單卡片網格排版 */
-.orders-grid {
+.dashboard-container .orders-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 20px;
 }
 
-.order-card {
-  background: white;
-  border-radius: 8px;
-  padding: 18px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-  border-left: 6px solid #ccc;
+.dashboard-container .order-card {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  padding: 18px;
+  border: 1px solid var(--line, #eadfce);
+  border-left: 6px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-raised, #ffffff);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(74, 47, 24, 0.08));
+  transition: box-shadow 0.18s ease;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-container .order-card:hover {
+  box-shadow: var(--shadow-md, 0 6px 20px rgba(74, 47, 24, 0.10));
 }
 
 /* 依狀態變更卡片左側邊框顏色 */
-.order-card.status-pending { border-left-color: #fbbc05; }
-.order-card.status-processing { border-left-color: #1a73e8; }
-.order-card.status-completed { border-left-color: #34a853; opacity: 0.85; }
-.order-card.status-rejected { border-left-color: #ea4335; opacity: 0.6; }
+.dashboard-container .order-card.status-pending { border-left-color: var(--amber, #a16207); }
+.dashboard-container .order-card.status-processing { border-left-color: var(--blue, #1d5fa8); }
+.dashboard-container .order-card.status-completed { border-left-color: var(--green, #2f7d4f); opacity: 0.9; }
+.dashboard-container .order-card.status-rejected { border-left-color: var(--danger, #c92a2a); opacity: 0.72; }
 
-.card-top {
+.dashboard-container .card-top {
   display: flex;
   justify-content: space-between;
-  font-size: 0.9rem;
-  color: #666;
-  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+  color: var(--ink-soft, #5c5046);
 }
 
-.order-id {
-  font-weight: bold;
-  color: #222;
+.dashboard-container .order-id {
+  font-weight: 700;
+  color: var(--ink, #2a211b);
 }
 
-.serial-badge {
-  background: #e8f0fe;
-  color: #1a73e8;
-  padding: 6px;
+.dashboard-container .serial-badge {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px dashed #f0b48c;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--brand-soft, #ffe8d4);
+  color: var(--brand-ink, #8c2f0a);
   text-align: center;
-  border-radius: 4px;
-  font-size: 1.1rem;
-  margin-bottom: 10px;
+  font-weight: 600;
+  font-size: 1rem;
 }
 
-.customer-info {
+.dashboard-container .serial-badge strong {
+  font-size: 1.25rem;
+}
+
+.dashboard-container .customer-info {
+  margin-bottom: 10px;
   font-size: 0.95rem;
-  margin-bottom: 10px;
-  color: #333;
+  color: var(--ink, #2a211b);
 }
 
-.item-list {
+.dashboard-container .customer-info strong {
+  color: var(--ink, #2a211b);
+}
+
+.dashboard-container .item-list {
   list-style: none;
-  padding: 0;
-  margin: 0 0 12px 0;
-  border-top: 1px solid #eee;
-  border-bottom: 1px solid #eee;
   padding: 8px 0;
+  margin: 0 0 12px 0;
+  border-top: 1px solid var(--line, #eadfce);
+  border-bottom: 1px solid var(--line, #eadfce);
   max-height: 120px;
   overflow-y: auto;
 }
 
-.item-list li {
-  font-size: 0.9rem;
+.dashboard-container .item-list li {
   margin-bottom: 4px;
-  color: #444;
+  font-size: 0.9rem;
+  color: var(--ink-soft, #5c5046);
 }
 
-.item-opts {
+.dashboard-container .item-list li:last-child {
+  margin-bottom: 0;
+}
+
+.dashboard-container .item-opts {
   display: block;
-  font-size: 0.8rem;
-  color: #e65100;
   margin-left: 10px;
+  font-size: 0.8rem;
+  color: var(--brand-ink, #8c2f0a);
 }
 
-.order-total {
+.dashboard-container .order-total {
+  margin-bottom: 15px;
   text-align: right;
   font-size: 0.95rem;
-  margin-bottom: 15px;
-  color: #333;
+  color: var(--ink-soft, #5c5046);
+}
+
+.dashboard-container .order-total strong {
+  font-size: 1.05rem;
+  color: var(--brand-ink, #8c2f0a);
 }
 
 /* 按鈕樣式 */
-.card-actions {
+.dashboard-container .card-actions {
   margin-top: auto;
 }
 
-.pending-actions {
+.dashboard-container .pending-actions {
   display: flex;
   gap: 10px;
 }
 
-.btn {
+.dashboard-container .btn {
   flex: 1;
-  padding: 10px;
-  border: none;
-  border-radius: 4px;
-  font-weight: bold;
+  min-height: 44px;
+  padding: 11px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 8px);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
   cursor: pointer;
-  font-size: 0.9rem;
-  color: white;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.btn.accept { background-color: #1a73e8; }
-.btn.accept:hover { background-color: #1557b0; }
+.dashboard-container .btn:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
 
-.btn.reject { background-color: #ea4335; }
-.btn.reject:hover { background-color: #c5221f; }
+.dashboard-container .btn.accept {
+  background-color: var(--brand-strong, #b93a0b);
+  box-shadow: 0 2px 6px rgba(185, 58, 11, 0.22);
+}
 
-.btn.complete {
+.dashboard-container .btn.accept:hover {
+  background-color: #9d310a;
+}
+
+.dashboard-container .btn.reject {
+  background-color: var(--danger, #c92a2a);
+}
+
+.dashboard-container .btn.reject:hover {
+  background-color: #a61e1e;
+}
+
+.dashboard-container .btn.complete {
   width: 100%;
-  background-color: #34a853;
+  background-color: var(--green, #2f7d4f);
+  box-shadow: 0 2px 6px rgba(47, 125, 79, 0.22);
 }
-.btn.complete:hover { background-color: #2e8b46; }
 
-.status-tag {
+.dashboard-container .btn.complete:hover {
+  background-color: #256540;
+}
+
+.dashboard-container .status-tag {
+  padding: 10px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 8px);
   text-align: center;
-  padding: 8px;
-  border-radius: 4px;
-  font-weight: bold;
+  font-weight: 700;
   font-size: 0.9rem;
 }
 
-.status-tag.completed { background-color: #e6f4ea; color: #137333; }
-.status-tag.rejected { background-color: #fce8e6; color: #c5221f; }
+.dashboard-container .status-tag.completed {
+  border-color: #bfe0cc;
+  background-color: var(--green-soft, #e6f4ec);
+  color: #24663f;
+}
+
+.dashboard-container .status-tag.rejected {
+  border-color: #f3c4c4;
+  background-color: var(--danger-soft, #fdecec);
+  color: var(--danger, #c92a2a);
+}
+
+@media (max-width: 600px) {
+  .dashboard-container {
+    padding: 14px;
+  }
+
+  .dashboard-container .dashboard-header {
+    padding: 16px 18px;
+  }
+
+  .dashboard-container .dashboard-header h1 {
+    font-size: 1.15rem;
+  }
+
+  .dashboard-container .dashboard-main h2 {
+    font-size: 18px;
+  }
+
+  .dashboard-container .orders-grid {
+    gap: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-container .store-status-badge .dot {
+    animation: none;
+  }
+
+  .dashboard-container .order-card,
+  .dashboard-container .btn {
+    transition-duration: 0.01ms !important;
+  }
+}
