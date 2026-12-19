@@ -9,6 +9,7 @@ import {
   isEmptyReport,
 } from '../../data/statisticsService';
 import './css/Dashboard.css';
+import { GoTrueAdminApi } from '@supabase/supabase-js';
 
 const money = (value) => `NT$ ${Number(value || 0).toLocaleString('zh-TW')}`;
 
@@ -178,7 +179,6 @@ function MonthlyReport() {
 }
 
 export default function Dashboard({ todayRevenue, completedCount }) {
-  const [showMonthly, setShowMonthly] = useState(false);
 
   return (
     <>
@@ -195,19 +195,8 @@ export default function Dashboard({ todayRevenue, completedCount }) {
           <h2>{completedCount} 筆</h2>
         </div>
       </section>
-
-      <div className="monthly-toggle-row">
-        <button
-          type="button"
-          className="monthly-toggle"
-          aria-expanded={showMonthly}
-          onClick={() => setShowMonthly((open) => !open)}
-        >
-          {showMonthly ? '收合月度報表' : '📊 檢視月度報表'}
-        </button>
-      </div>
-
-      {showMonthly && <MonthlyReport />}
+      
+      <MonthlyReport />
     </>
   );
 }

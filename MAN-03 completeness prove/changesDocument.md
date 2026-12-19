@@ -28,9 +28,6 @@
 | File | Change |
 | --- | --- |
 | `frontend/tests/monthly-report.test.js` | New. One PGlite database test and one pure-function test (see section 3). |
-
-`OwnerApp.jsx` is **not** modified. The report sits behind a toggle inside `Dashboard.jsx` so it does not show on every owner tab and does not touch the merge hot-spot.
-
 ---
 
 ## 2. RPC call
@@ -110,9 +107,7 @@
 
 ### Not tested
 - The React UI (chart rendering, toggle, month buttons). Check it manually.
-
-### Important
-- The live database (supabase) have been migrated.
+- The live database haven't been migrated.
 
 ---
 
