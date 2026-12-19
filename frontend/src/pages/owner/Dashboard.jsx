@@ -9,7 +9,6 @@ import {
   isEmptyReport,
 } from '../../data/statisticsService';
 import './css/Dashboard.css';
-import { GoTrueAdminApi } from '@supabase/supabase-js';
 
 const money = (value) => `NT$ ${Number(value || 0).toLocaleString('zh-TW')}`;
 

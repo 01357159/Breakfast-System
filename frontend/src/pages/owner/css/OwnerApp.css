@@ -455,6 +455,17 @@
   font-size: 13px;
 }
 
+.owner-page .qr-block .qr-print-btn {
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface, #fffdf9);
+  color: var(--ink-soft, #5c5046);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
 .owner-page .qr-link-row {
   display: flex;
   align-items: center;
@@ -484,10 +495,22 @@
 }
 
 .owner-page .qr-link-row button:hover,
-.owner-page .qr-table-card button:hover {
+.owner-page .qr-table-card .qr-copy-btn:hover {
   background: #9d310a;
   border-color: #9d310a;
 }
+
+.owner-page .qr-table-card .qr-print-btn {
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface, #fffdf9);
+  color: var(--ink-soft, #5c5046);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
 
 .owner-page .qr-link-row button:focus-visible,
 .owner-page .qr-table-card button:focus-visible {
@@ -534,6 +557,12 @@
   min-height: 40px;
   padding: 6px 12px;
   font-size: 13px;
+}
+
+.owner-page .qr-table-card .qr-print-btn:disabled,
+.owner-page .qr-link-row .qr-print-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .owner-page .qr-note {
