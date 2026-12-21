@@ -17,7 +17,7 @@ import { useEscapeKey } from '../../utils/useEscapeKey';
 import { useLikes } from '../../utils/useLikes';
 import { isPreparingStatus, getCountdownText, getCountdownTarget } from '../../utils/pickupCountdown';
 import { readFavorites, saveFavorites, toggleFavorite, isFavorite, filterFavoriteItems } from '../../utils/favorites';
-import { averageRating, latestReviews } from '../../reviews/reviewSummary';
+import { averageRating } from '../../reviews/reviewSummary';
 import categoryOmeletImage from '../../assets/menu/egg-pancake.jpg';
 import categoryToastImage from '../../assets/menu/toast.jpg';
 import categoryBurgerImage from '../../assets/menu/burger.jpg';
@@ -719,7 +719,6 @@ export default function Menu() {
     if (!navParams.get('tableId')) navParams.set('tableId', seatParam);
   }
   const reviewAverage = averageRating(reviews);
-  const topReviews = latestReviews(reviews, 2);
 
   const handleBackHome = () => {
     navigate(`/customer?${navParams.toString()}`);
@@ -1092,25 +1091,12 @@ export default function Menu() {
           className="menu-review-summary"
           onClick={() => navigate(`/customer/reviews?${navParams.toString()}`)}
         >
-          <span className="review-sr-only">查看全部評價，平均 {reviewAverage.toFixed(1)} 分，共 {reviews.length} 則</span>
           <span className="menu-review-summary-head">
+            <span className="menu-review-stars" aria-hidden="true">★</span>
             <span className="menu-review-score">{reviewAverage.toFixed(1)}<small> / 5</small></span>
-            <span className="menu-review-stars" aria-hidden="true">{'★'.repeat(Math.round(reviewAverage))}</span>
-            <span className="menu-review-count">{reviews.length} 則評論</span>
+            <span className="menu-review-count">（{reviews.length} 則評論）</span>
             <span className="menu-review-more">查看全部 ›</span>
           </span>
-          {topReviews.map(review => (
-            <span key={review.id} className="menu-review-item">
-              <span className="menu-review-item-head">
-                <strong>{review.display_name}</strong>
-                <span className="menu-review-item-stars" aria-label={`${review.rating} 顆星`}>{'★'.repeat(review.rating)}</span>
-              </span>
-              <span className="menu-review-item-body">{review.body}</span>
-              {review.reply?.body && (
-                <span className="menu-review-reply">店家回覆：{review.reply.body}</span>
-              )}
-            </span>
-          ))}
         </button>
       )}
 

@@ -329,10 +329,6 @@
     padding: 12px 28px;
   }
 
-  .menu-review-summary {
-    padding: 10px 28px;
-  }
-
   .menu-unavailable-bar {
     padding: 10px 28px;
   }
@@ -1302,24 +1298,28 @@
    11. 菜單頁評價摘要
    ========================================================== */
 .menu-review-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
+  position: relative;
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  max-width: calc(100% - 32px);
+  min-height: 36px;
+  margin: 8px 16px 4px auto;
+  padding: 6px 14px;
   box-sizing: border-box;
-  padding: 8px 16px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background-color: var(--amber-soft);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-raised);
   color: var(--ink-soft);
   font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
   text-align: left;
   cursor: pointer;
   flex-shrink: 0;
-  overflow: hidden;
-  transition: background-color 0.15s;
+  box-shadow: var(--shadow-sm);
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .review-sr-only {
@@ -1333,23 +1333,30 @@
 }
 
 .menu-review-summary:hover {
-  background-color: #fcebbe;
+  background-color: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+
+.menu-review-summary:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .menu-review-summary-head {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 6px;
   min-width: 0;
-  font-size: 12px;
 }
 
 .menu-review-score {
-  font-size: 15px;
-  font-weight: bold;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--amber);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .menu-review-score small {
@@ -1358,23 +1365,23 @@
   color: var(--ink-soft);
 }
 
-.menu-review-stars,
-.menu-review-item-stars {
+.menu-review-stars {
   color: var(--amber);
-  font-size: 12px;
-  letter-spacing: 1px;
+  font-size: 13px;
+  line-height: 1;
   white-space: nowrap;
 }
 
 .menu-review-count {
   color: var(--ink-soft);
+  font-size: 12px;
   white-space: nowrap;
 }
 
 .menu-review-more {
-  margin-left: auto;
   color: var(--brand-ink);
-  font-weight: bold;
+  font-size: 12px;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -1383,40 +1390,10 @@
   text-decoration: underline;
 }
 
-.menu-review-item {
-  display: block;
-  min-width: 0;
-  font-size: 12px;
-  line-height: 1.4;
-  overflow: hidden;
-}
-
-.menu-review-item-head {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-right: 6px;
-  max-width: 100%;
-}
-
-.menu-review-item-head strong {
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-review-item-body,
-.menu-review-reply {
-  display: block;
-  color: var(--ink-soft);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-review-reply {
-  color: var(--brand-ink);
+@media screen and (min-width: 641px) {
+  .menu-review-summary {
+    margin: 10px 28px 4px auto;
+  }
 }
 
 @media screen and (max-width: 640px) {
@@ -1425,7 +1402,16 @@
   }
 
   .menu-review-summary {
-    padding: 8px 12px;
+    min-height: 44px;
+    max-width: calc(100% - 24px);
+    margin: 8px 12px 4px auto;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .menu-review-summary .menu-review-count,
+  .menu-review-summary .menu-review-more {
+    font-size: 13px;
   }
 
   .menu-scroll-area {
