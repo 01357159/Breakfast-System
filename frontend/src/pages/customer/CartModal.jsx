@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ORDER_TYPE, ORDER_MODE, normalizeOrderType } from '../../data/orderTypes';
-import { isItemAvailable } from '../../data/menuData';
+import { isItemAvailable, isComboAvailable } from '../../data/menuData';
 import { FIRST_SLOT_PAGE, isLowStock, isSlotSelectable } from '../../data/pickupService';
 import { parseCartItemKey, findMenuItemByKey, itemDisplayName } from '../../data/menuOptions';
 import { useEscapeKey } from '../../utils/useEscapeKey';
@@ -53,9 +53,12 @@ export default function CartModal({
     Boolean(findMenuItemByKey(menuItems, key))
   );
   // 售完／下架品項仍列出讓顧客移除，但不計入金額
+  const canOrder = item => isItemAvailable(item)
+    && (item.category !== 'combo' || isComboAvailable(item, menuItems));
   const availableEntries = entries.filter(([key]) =>
-    isItemAvailable(findMenuItemByKey(menuItems, key))
+    canOrder(findMenuItemByKey(menuItems, key))
   );
+  const hasUnavailable = availableEntries.length !== entries.length;
   const totalQty = availableEntries.reduce((sum, [, qty]) => sum + Number(qty), 0);
   const totalPrice = availableEntries.reduce((sum, [key, qty]) => {
     const item = findMenuItemByKey(menuItems, key);
@@ -116,11 +119,11 @@ export default function CartModal({
                 const item = findMenuItemByKey(menuItems, key);
                 const { flavor } = parseCartItemKey(key);
                 const displayName = itemDisplayName(item.name, flavor);
-                const soldOut = !isItemAvailable(item);
+                const soldOut = !canOrder(item);
                 return (
                   <li key={key} className="cart-modal-item">
                     <div className="cart-item-main">
-                      <span className="cart-item-name">{displayName}</span>
+                      <span className="cart-item-name">{displayName}{soldOut && '（已售完或下架）'}</span>
                       <span className="cart-item-unit">${item.price} / 份</span>
                     </div>
                     <div className="cart-item-actions">
@@ -300,10 +303,11 @@ export default function CartModal({
         </div>
 
         <div className="cart-checkout-sticky">
-          {error && <p role="alert" className="cart-modal-error">{error}</p>}
+          {hasUnavailable && <p role="alert" className="cart-modal-error">請先移除已售完或下架的品項。</p>}
+          {!hasUnavailable && error && <p role="alert" className="cart-modal-error">{error}</p>}
           <button
             className="cart-submit-btn"
-            disabled={busy || timeMissing}
+            disabled={busy || timeMissing || hasUnavailable || !totalQty}
             onClick={handleConfirmCheckout}
           >
             {busy ? '送出中…' : timeMissing ? '請選擇取餐時間' : '確認送出訂單'}

@@ -254,7 +254,16 @@ export default function Menu() {
   useEffect(() => {
     // 未設定 Supabase 時直接使用本機菜單，避免重複連線失敗
     if (!supabase) {
-      return undefined;
+      const syncLocal = () => applyMenu(getMenu());
+      function onStorage(event) {
+        if (event.key === 'breakfast_menu' || event.key === null) syncLocal();
+      }
+      window.addEventListener('storage', onStorage);
+      window.addEventListener('focus', syncLocal);
+      return () => {
+        window.removeEventListener('storage', onStorage);
+        window.removeEventListener('focus', syncLocal);
+      };
     }
 
     let alive = true;
@@ -850,6 +859,24 @@ export default function Menu() {
     const showRecovered = (order) => alert(`已確認前次訂單！\n取餐方式：${orderTypeLabel(order.orderType)}\n${order.pickupRef ? `取餐識別：${order.pickupRef}\n` : ''}預定取餐：約 ${order.pickupTime}\n總金額：$${order.totalPrice}\n目前購物車尚未送出，請再次確認送出。`);
 
     try {
+      // Recheck both carts immediately before submitting, even if a tab missed a menu update.
+      const latest = supabase ? await getRemoteMenu() : getMenu();
+      const freshMenu = mergeCombos(latest);
+      const carts = combined ? [cart, takeoutSubOrderCart] : [activeCart];
+      const blocked = carts.flatMap(current => unavailableCartNames(current, freshMenu));
+      const changed = carts.some(current => Object.keys(current).some(key => {
+        const before = findMenuItemByKey(menuItems, key);
+        const after = findMenuItemByKey(freshMenu, key);
+        return !before || !after || before.price !== after.price || before.name !== after.name
+          || JSON.stringify(before.includes) !== JSON.stringify(after.includes);
+      }));
+      if (blocked.length || changed) {
+        applyMenu(latest);
+        setOrderError(blocked.length
+          ? '餐點已售完或下架：' + blocked.join('、') + '。請確認購物車。'
+          : '菜單已更新，請重新確認購物車。');
+        return;
+      }
       let submitted;
       let submittedSub = null;
 

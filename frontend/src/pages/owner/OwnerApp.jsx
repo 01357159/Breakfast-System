@@ -1,7 +1,7 @@
 import {
   getMenu,
   saveMenu,
-  MENU_CATEGORIES,
+  MENU_CATEGORIES, COMBO_CATEGORY, mergeCombos,
 } from '../../data/menuData';
 
 import {
@@ -24,8 +24,12 @@ import { DEMO_OWNER_SESSION_KEY, isDemoOwnerCredentials } from './demoAuth';
 import Dashboard from './Dashboard';
 import Order from './Order';
 import Menu from './Menu';
-import MenuModal from './MenuModal';
+import { editFields, prepareMenu } from './menuEditor';
 import QrCodes from './QrCodes';
+
+function persistMenu(items) {
+  return supabase ? saveRemoteMenu(items) : saveMenu(items);
+}
 
 function getTodayDateKey() {
   const now = new Date();
@@ -105,11 +109,8 @@ function OwnerDashboard({ onLogout }) {
   const [orders, setOrders] = useState(() => supabase ? [] : readLocalOrders());
   const [orderError, setOrderError] = useState('');
   const [busyOrder, setBusyOrder] = useState(null);
-  const [menuItems, setMenuItems] = useState(getMenu);
-  const [form, setForm] = useState({
-    name: '', category: 'omelet', price: '', description: '',
-    image: '', imagePath: '',
-  });
+  const [menuItems, setMenuItems] = useState(() => mergeCombos(getMenu()));
+  const [form, setForm] = useState(editFields);
   const [editingId, setEditingId] = useState(null);
   const [menuMessage, setMenuMessage] = useState('');
   const [activeTab, setActiveTab] = useState('orders');
@@ -139,9 +140,9 @@ function OwnerDashboard({ onLogout }) {
         if (remoteMenu.length === 0) {
           const localMenu = getMenu();
           await saveRemoteMenu(localMenu);
-          if (alive) { setMenuItems(localMenu); }
+          if (alive) { setMenuItems(mergeCombos(localMenu)); }
         } else {
-          setMenuItems(remoteMenu);
+          setMenuItems(mergeCombos(remoteMenu));
         }
       } catch (error) {
         console.error('載入 Supabase 菜單失敗：', error);
@@ -204,52 +205,31 @@ function OwnerDashboard({ onLogout }) {
     setForm((previous) => ({ ...previous, [field]: value }));
   }
   function resetForm() {
-    setForm({
-      name: '', category: 'omelet', price: '', description: '',
-      image: '', imagePath: '',
-    });
+    setForm(editFields());
+    setMenuMessage('');
     setEditingId(null);
   }
   async function handleSaveMenu(event) {
     event.preventDefault();
-    const name = form.name.trim();
-    const price = Number(form.price);
-    if (!name) { setMenuMessage('請輸入餐點名稱'); return; }
-    if (form.price === '' || !Number.isFinite(price) || price < 0) {
-      setMenuMessage('請輸入有效的餐點價格'); return;
-    }
     let uploadedImage = null;
     try {
       const currentEditingId = editingId;
       const itemId = currentEditingId ?? Date.now();
       const oldItem = menuItems.find((item) => item.id === currentEditingId);
+      const updatedMenu = prepareMenu(menuItems, form, itemId);
+      const entry = updatedMenu.find(item => item.id === itemId);
       let image = form.image;
       let imagePath = form.imagePath || '';
-      if (form.image?.startsWith('data:image/')) {
+      if (supabase && form.image?.startsWith('data:image/')) {
         uploadedImage = await uploadMenuImage(form.image, itemId);
         image = uploadedImage.image;
         imagePath = uploadedImage.imagePath;
       }
-      if (!image) { image = 'https://placehold.co/150'; imagePath = ''; }
-      let updatedMenu;
-      if (currentEditingId !== null) {
-        updatedMenu = menuItems.map((item) =>
-          item.id === currentEditingId
-            ? { ...item, name, category: form.category, price,
-                description: form.description.trim(), image, imagePath }
-            : item
-        );
-      } else {
-        const newItem = {
-          id: itemId, name, category: form.category, price,
-          description: form.description.trim(), image, imagePath,
-          available: true,
-        };
-        updatedMenu = [...menuItems, newItem];
-      }
-      await saveRemoteMenu(updatedMenu);
+      entry.image = image;
+      entry.imagePath = image ? imagePath : '';
+      await persistMenu(updatedMenu);
       setMenuItems(updatedMenu);
-      if (oldItem?.imagePath && oldItem.imagePath !== imagePath) {
+      if (supabase && oldItem?.imagePath && oldItem.imagePath !== entry.imagePath) {
         try { await deleteMenuImage(oldItem.imagePath); } catch (error) {
           console.error('舊圖片刪除失敗：', error);
         }
@@ -269,11 +249,8 @@ function OwnerDashboard({ onLogout }) {
     }
   }
   function handleEditMenu(item) {
-    setForm({
-      name: item.name, category: item.category,
-      price: String(item.price), description: item.description || '',
-      image: item.image || '', imagePath: item.imagePath || '',
-    });
+    setForm(editFields(item));
+    document.querySelector('.menu-admin')?.scrollIntoView();
     setEditingId(item.id);
     setMenuMessage('');
   }
@@ -282,7 +259,7 @@ function OwnerDashboard({ onLogout }) {
       item.id === itemId ? { ...item, available: item.available === false } : item
     );
     try {
-      await saveRemoteMenu(updatedMenu);
+      await persistMenu(updatedMenu);
       setMenuItems(updatedMenu);
       setMenuMessage('餐點供應狀態已更新');
     } catch (error) {
@@ -295,8 +272,8 @@ function OwnerDashboard({ onLogout }) {
       item.id === itemId ? { ...item, isAvailable: item.isAvailable === false } : item
     );
     try {
-      if (supabase) await saveRemoteMenu(updatedMenu);
-      else saveMenu(updatedMenu);
+      await persistMenu(updatedMenu);
+      if (editingId === itemId) updateForm('isAvailable', updatedMenu.find(item => item.id === itemId).isAvailable);
       setMenuItems(updatedMenu);
       setMenuMessage('餐點售完狀態已更新');
     } catch (error) {
@@ -328,7 +305,7 @@ function OwnerDashboard({ onLogout }) {
       {orderError && <p role="alert" className="review-error">{orderError}</p>}
       {activeTab === 'menu' && (
         <Menu menuItems={menuItems} form={form} editingId={editingId}
-          menuMessage={menuMessage} categories={MENU_CATEGORIES}
+          menuMessage={menuMessage} categories={[COMBO_CATEGORY, ...MENU_CATEGORIES]}
           updateForm={updateForm} handleSaveMenu={handleSaveMenu}
           resetForm={resetForm} handleEditMenu={handleEditMenu}
           handleToggleMenu={handleToggleMenu} handleToggleSoldOut={handleToggleSoldOut} />
@@ -427,11 +404,6 @@ function OwnerDashboard({ onLogout }) {
             statusNames={statusNames} busyOrder={busyOrder}
             updateStatus={updateStatus} updatePayment={updatePayment} />
         </>
-      )}
-      {editingId !== null && (
-        <MenuModal form={form} categories={MENU_CATEGORIES}
-          menuMessage={menuMessage} updateForm={updateForm}
-          resetForm={resetForm} />
       )}
     </main>
   );

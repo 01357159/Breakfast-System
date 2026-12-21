@@ -357,3 +357,30 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.owner-page .combo-parts {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: 12px;
+  padding: 12px;
+}
+.owner-page .combo-parts > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  max-height: 230px;
+  overflow: auto;
+}
+.owner-page .combo-parts label {
+  flex-direction: row;
+  align-items: center;
+  padding: 7px;
+  cursor: pointer;
+}
+.owner-page .menu-form .combo-parts input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  accent-color: #a54913;
+}
