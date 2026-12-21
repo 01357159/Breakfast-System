@@ -322,6 +322,8 @@ function OwnerDashboard({ onLogout }) {
           onClick={() => setActiveTab('reviews')}>★ 顧客評論</button>
         <button type="button" className={activeTab === 'qrcodes' ? 'active' : ''}
           onClick={() => setActiveTab('qrcodes')}>🔗 QR Code</button>
+        <button type="button" className={activeTab === 'chart' ? 'active' : ''}
+          onClick={() => setActiveTab('chart')}>📊 檢視月度報表</button>
       </nav>
       {activeTab === 'qrcodes' && <QrCodes />}
       {activeTab === 'reviews' && <section className="owner-panel"><ReviewBoard owner /></section>}
@@ -333,7 +335,7 @@ function OwnerDashboard({ onLogout }) {
           resetForm={resetForm} handleEditMenu={handleEditMenu}
           handleToggleMenu={handleToggleMenu} handleToggleSoldOut={handleToggleSoldOut} />
       )}
-      <Dashboard todayRevenue={todayRevenue} completedCount={completedCount} />
+      {activeTab === 'chart' && <Dashboard todayRevenue={todayRevenue} completedCount={completedCount} />}
       {activeTab === 'orders' && (
         <>
           <section className="owner-panel">

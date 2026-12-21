@@ -1,0 +1,45 @@
+@media (max-width: 600px) {
+  .owner-page .qr-link-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .owner-page .qr-link-row code {
+    flex-basis: 100%;
+  }
+
+  .owner-page .qr-link-row button {
+    width: auto;
+    flex: 1 1 0;
+  }
+}
+
+/* Print sheet: rendered into document.body only while printing one QR image */
+.qr-print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body.qr-printing #root {
+    display: none !important;
+  }
+
+  body.qr-printing .qr-print-sheet {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100vh;
+  }
+
+  body.qr-printing .qr-print-sheet img {
+    display: block;
+    max-width: 100%;
+    max-height: 90vh;
+    object-fit: contain;
+  }
+}
