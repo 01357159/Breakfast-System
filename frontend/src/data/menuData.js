@@ -123,7 +123,7 @@ const DEFAULT_MENU = [
   { id: 723, category: 'drinks', name: '紅茶拿鐵 (中)', price: 30, description: '濃郁鮮奶加紅茶', image: '', available: true }
 ];
 
-// 項目九：超值套餐（只在顧客端選單合併顯示，不改動 getMenu() 輸出以免影響店家後台）
+// 項目九：超值套餐（前後台共用，已儲存的預設套餐優先）
 export const COMBO_CATEGORY = { id: 'combo', name: '超值套餐' };
 
 export const MENU_COMBOS = [
@@ -170,12 +170,14 @@ export function isComboAvailable(combo, menuItems) {
 export function mergeCombos(items) {
   const base = Array.isArray(items) ? items : [];
   const used = new Set(base.map((item) => item.id));
-  const combos = MENU_COMBOS.map((combo) => {
+  const saved = new Set(base.filter(item => item.category === 'combo')
+    .map(item => item.presetId ?? item.id));
+  const combos = MENU_COMBOS.filter(item => !saved.has(item.id)).map((combo) => {
     if (!used.has(combo.id)) { used.add(combo.id); return combo; }
     let id = combo.id + 1000;
     while (used.has(id)) id += 1000;
     used.add(id);
-    return { ...combo, id };
+    return { ...combo, id, presetId: combo.id };
   });
   return [...combos, ...base];
 }
