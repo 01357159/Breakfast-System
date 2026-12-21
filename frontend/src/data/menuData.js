@@ -1,7 +1,7 @@
 // src/data/menuData.js
 
 const DEFAULT_MENU = [
-  // ================= 1. 酥脆蛋餅 =================
+  // ================= 1. 酥脆蛋餅 ================
   { id: 101, category: 'omelet', name: '原味蛋餅', price: 25, description: '經典酥脆蛋餅皮', image: '', available: true, tags: ['招牌'] },
   { id: 102, category: 'omelet', name: '起司蛋餅', price: 35, description: '香濃起司內餡', image: '', available: true },
   { id: 103, category: 'omelet', name: '火腿蛋餅', price: 35, description: '經典火腿片', image: '', available: true },
