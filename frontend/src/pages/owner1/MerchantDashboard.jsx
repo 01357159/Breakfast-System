@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { shortOrderId } from '../../data/orderTypes';
 import './css/MerchantDashboard.css';
 
 export default function MerchantDashboard() {
@@ -83,7 +84,7 @@ export default function MerchantDashboard() {
               
               {/* 卡片標題：訂單編號與預定取餐時間 */}
               <div className="card-top">
-                <span className="order-id">單號：{order.orderId}</span>
+                <span className="order-id">單號：{shortOrderId(order.orderId)}</span>
                 <span className="pickup-time">預定取餐：<strong>{order.pickupTime}</strong></span>
               </div>
 

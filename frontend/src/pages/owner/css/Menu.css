@@ -384,3 +384,144 @@
   padding: 0;
   accent-color: #a54913;
 }
+
+/* 客製化選項群組編輯 */
+.owner-page .option-groups-field {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: 12px;
+  background: var(--surface, #fffdf9);
+}
+
+.owner-page .option-groups-field legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #2a211b);
+}
+
+.owner-page .option-groups-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.owner-page .option-groups-hint,
+.owner-page .option-groups-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft, #5c5046);
+}
+
+.owner-page .option-groups-field button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-raised, #ffffff);
+  color: var(--ink, #2a211b);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.owner-page .option-groups-field button:hover {
+  background: var(--brand-soft, #ffe8d4);
+  border-color: var(--brand, #d9480f);
+  color: var(--brand-ink, #8c2f0a);
+}
+
+.owner-page .option-groups-field button:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .option-groups-field .option-delete-btn {
+  border-color: #e7c78a;
+  background: var(--amber-soft, #fef3c7);
+  color: #7a4a06;
+}
+
+.owner-page .option-groups-field .option-delete-btn:hover {
+  border-color: var(--danger, #c92a2a);
+  background: var(--danger-soft, #fdecec);
+  color: var(--danger, #c92a2a);
+}
+
+.owner-page .option-group-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-raised, #ffffff);
+}
+
+.owner-page .option-group-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.owner-page .option-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.owner-page .option-choice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.owner-page .option-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.owner-page .menu-form label.option-group-required {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.owner-page .menu-form .option-group-required input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  accent-color: #a54913;
+}
+
+@media (max-width: 600px) {
+  .owner-page .option-group-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .owner-page .option-choice-row {
+    grid-template-columns: minmax(0, 1fr) 96px auto;
+  }
+
+  .owner-page .option-group-row > button,
+  .owner-page .option-choice-row > button {
+    width: 100%;
+  }
+}

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AuthControls from '../../auth/AuthControls';
 import { useAuth } from '../../auth/authContext';
-import { ORDER_TYPE, TAKEOUT_SEAT, normalizeOrderType } from '../../data/orderTypes';
-import { getMenu, mergeCombos } from '../../data/menuData';
+import { ORDER_TYPE, TAKEOUT_SEAT, normalizeOrderType, shortOrderId } from '../../data/orderTypes';
+import { getMenu, prepareMenuItems } from '../../data/menuData';
 import { getRemoteMenu } from '../../data/menuService';
 import { myOrders } from '../../data/orderService';
 import { readRecentOrders, addRecentOrders, buildReorderCart, saveReorderCart, readSavedCartCount } from '../../data/orderHistory';
@@ -13,9 +13,9 @@ import './css/Home.css';
 async function loadMenuForReorder() {
   try {
     const remote = await getRemoteMenu();
-    if (Array.isArray(remote) && remote.length > 0) return mergeCombos(remote);
+    if (Array.isArray(remote) && remote.length > 0) return prepareMenuItems(remote);
   } catch { /* 未設定 Supabase 或連線失敗時退回本機菜單 */ }
-  return mergeCombos(getMenu());
+  return prepareMenuItems(getMenu());
 }
 
 export default function Home() {
@@ -28,6 +28,9 @@ export default function Home() {
   const authUser = auth?.user || null;
   const authIsOwner = Boolean(auth?.isOwner);
   const authError = auth?.error || '';
+  const authLoading = Boolean(auth?.loading);
+  // 最近訂單僅供已登入顧客檢視；未登入、載入中或有驗證錯誤時不顯示。
+  const showRecentOrders = Boolean(authUser && !authIsOwner && !authError && !authLoading);
   useEffect(() => {
     if (!authUser || authIsOwner || authError) return undefined;
     let alive = true;
@@ -48,6 +51,18 @@ export default function Home() {
   const buildQuery = (extra = {}) => (
     buildCustomerQuery(homeCustomerQuery({ seat: seatNumber, orderType }), extra).toString()
   );
+
+  const logoClickTimes = useRef([]);
+  const handleLogoClick = () => {
+    const now = Date.now();
+    const recent = logoClickTimes.current.filter((t) => now - t < 3000);
+    recent.push(now);
+    logoClickTimes.current = recent;
+    if (recent.length >= 5) {
+      logoClickTimes.current = [];
+      navigate('/admin/dashboard');
+    }
+  };
 
   const handleStartOrder = () => {
     navigate(`/customer/menu?${buildQuery()}`);
@@ -93,9 +108,12 @@ export default function Home() {
     <div className="home-content-wrapper">
       {/* 頂部導覽列 */}
       <div className="home-header">
-        <div>
-          <h1 className="home-title">北寧路早餐店</h1>
-          <p className="home-subtitle">自助點餐系統</p>
+        <div className="home-brand" onClick={handleLogoClick}>
+          <img className="home-logo" src="/logo.png" alt="北寧路早餐店" draggable="false" />
+          <div className="home-brand-text">
+            <h1 className="home-title">北寧路早餐店</h1>
+            <p className="home-subtitle">自助點餐系統</p>
+          </div>
         </div>
         <AuthControls compact />
       </div>
@@ -141,15 +159,15 @@ export default function Home() {
           {isTakeout && <span className="home-hero-hint">結帳時填寫取餐識別</span>}
         </div>
 
-        {recentOrders.length > 0 && (
+        {showRecentOrders && recentOrders.length > 0 && (
           <div className="home-recent">
             <h2 className="home-recent-title">最近訂單</h2>
             <ul className="home-recent-list">
-              {recentOrders.map((order) => (
+              {recentOrders.slice(0, 1).map((order) => (
                 <li key={order.orderId} className="home-recent-item">
                   <div className="home-recent-info">
                     <span className="home-recent-meta">
-                      #{String(order.orderId).slice(-6)} · {order.createdDate || order.createdAt}
+                      {shortOrderId(order.orderId)} · {order.createdDate || order.createdAt}
                       {order.createdAt && order.createdDate ? ` ${order.createdAt}` : ''}
                     </span>
                     <span className="home-recent-items">
@@ -184,13 +202,6 @@ export default function Home() {
           onClick={() => navigate(`/customer/reviews?${buildQuery()}`)}
         >
           ★ 查看顧客評價
-        </button>
-        <button
-          type="button"
-          className="home-admin-btn"
-          onClick={() => navigate('/admin/dashboard')}
-        >
-          🔧 店家後台
         </button>
       </div>
     </div>

@@ -154,6 +154,7 @@ export function isItemSoldOut(item) {
 }
 
 // 套餐內含品項只要有一項售完或下架，整份套餐就視為售完不可點。
+// 飲料合併尺寸後品名為 base name（例如「紅茶」），舊套餐 includes 可能是「紅茶 (中)」，以 base name 對應。
 export function isComboAvailable(combo, menuItems) {
   if (!isItemAvailable(combo)) return false;
   const includes = Array.isArray(combo?.includes) ? combo.includes : [];
@@ -161,7 +162,8 @@ export function isComboAvailable(combo, menuItems) {
   const base = (Array.isArray(menuItems) ? menuItems : [])
     .filter((item) => item && item.category !== 'combo');
   return includes.every((name) => {
-    const item = base.find((entry) => entry.name === name);
+    const item = base.find((entry) => entry.name === name)
+      || base.find((entry) => drinkBaseName(entry.name) === drinkBaseName(name));
     return !item || isItemAvailable(item);
   });
 }
@@ -226,4 +228,176 @@ export function getMenu() {
 
 export function saveMenu(newMenu) {
   localStorage.setItem('breakfast_menu', JSON.stringify(newMenu));
+}
+
+// ===================== 預設選項群組常數（供 normalizeMenuItems / 後台 / 測試使用）=====================
+// 這些是「尚未由老闆自訂 optionGroups」時套用的預設範本；正規化時會複製並產生各品項專屬 id。
+export const DEFAULT_OPTION_GROUPS = {
+  DRINK_CAPACITY: {
+    name: '容量',
+    type: 'single',
+    required: true,
+    choices: [
+      { id: 'drink-capacity-mid', label: '中', priceDelta: 0 },
+      { id: 'drink-capacity-large', label: '大', priceDelta: 0 }, // 實際價差由 normalizeMenuItems 依大/中杯原價計算
+    ],
+  },
+  DRINK_SWEETNESS: {
+    name: '甜度',
+    type: 'single',
+    required: true,
+    choices: [
+      { id: 'drink-sweet-normal', label: '正常', priceDelta: 0 },
+      { id: 'drink-sweet-half', label: '半糖', priceDelta: 0 },
+      { id: 'drink-sweet-light', label: '微糖', priceDelta: 0 },
+      { id: 'drink-sweet-none', label: '無糖', priceDelta: 0 },
+    ],
+  },
+  DRINK_ICE: {
+    name: '冰塊',
+    type: 'single',
+    required: true,
+    choices: [
+      { id: 'drink-ice-normal', label: '正常冰', priceDelta: 0 },
+      { id: 'drink-ice-less', label: '少冰', priceDelta: 0 },
+      { id: 'drink-ice-none', label: '去冰', priceDelta: 0 },
+      { id: 'drink-ice-warm', label: '溫', priceDelta: 0 },
+      { id: 'drink-ice-hot', label: '熱', priceDelta: 0 },
+    ],
+  },
+  FOOD_ADDITIONS: {
+    name: '加料',
+    type: 'multi',
+    required: false,
+    choices: [
+      { id: 'food-add-egg', label: '加蛋', priceDelta: 10 },
+      { id: 'food-add-cheese', label: '加起司', priceDelta: 10 },
+      { id: 'food-add-ham', label: '加火腿', priceDelta: 10 },
+    ],
+  },
+};
+
+function cloneOptionGroups(groups) {
+  return groups.map((group) => ({
+    ...group,
+    choices: Array.isArray(group?.choices) ? group.choices.map((choice) => ({ ...choice })) : [],
+  }));
+}
+
+// 由預設範本產生品項專屬群組（id 加上品項 id，避免不同品項的選項 id 相撞）。
+function instantiateGroup(template, itemId, key) {
+  return {
+    id: `opt-group-${itemId}-${key}`,
+    name: template.name,
+    type: template.type,
+    required: template.required,
+    choices: template.choices.map((choice) => ({
+      id: `${choice.id}-${itemId}`,
+      label: choice.label,
+      priceDelta: choice.priceDelta,
+    })),
+  };
+}
+
+export function drinkBaseName(name) {
+  return String(name || '').replace(/\s*[（(][大中][）)]\s*/g, ' ').trim();
+}
+
+// 飲料分組正規化：
+// - 已存在 optionGroups 陣列（老闆存過）→ 原樣保留，不覆蓋。
+// - (中)/(大) 合併成單一品項，中杯價為基準、容量「大」選項加價 = 大價 - 中價。
+// - 只有單一尺寸或無尺寸（例如牛奶）→ 不產生容量群組，仍補甜度/冰塊。
+function normalizeDrinkGroup(drinkItems) {
+  const saved = drinkItems.find((item) => Array.isArray(item.optionGroups));
+  if (saved) {
+    return { ...saved, optionGroups: cloneOptionGroups(saved.optionGroups) };
+  }
+
+  const midItem = drinkItems.find((item) => /[（(]中[）)]/.test(String(item.name || '')));
+  const largeItem = drinkItems.find((item) => /[（(]大[）)]/.test(String(item.name || '')));
+  const referenceItem = midItem || largeItem || drinkItems[0];
+  const basePrice = Number(midItem ? midItem.price : referenceItem.price) || 0;
+
+  const optionGroups = [];
+  if (midItem && largeItem) {
+    const midPrice = Number(midItem.price);
+    const largePrice = Number(largeItem.price);
+    const largeDelta = Number.isFinite(midPrice) && Number.isFinite(largePrice)
+      ? Math.max(0, largePrice - midPrice)
+      : 0;
+    const capacity = instantiateGroup(DEFAULT_OPTION_GROUPS.DRINK_CAPACITY, referenceItem.id, 'capacity');
+    capacity.choices = capacity.choices.map((choice) => (
+      choice.label === '大' ? { ...choice, priceDelta: largeDelta } : choice
+    ));
+    optionGroups.push(capacity);
+  }
+  optionGroups.push(instantiateGroup(DEFAULT_OPTION_GROUPS.DRINK_SWEETNESS, referenceItem.id, 'sweetness'));
+  optionGroups.push(instantiateGroup(DEFAULT_OPTION_GROUPS.DRINK_ICE, referenceItem.id, 'ice'));
+
+  return {
+    ...referenceItem,
+    name: drinkBaseName(referenceItem.name),
+    price: basePrice,
+    available: drinkItems.every((item) => item.available !== false),
+    optionGroups,
+  };
+}
+
+// 非飲料：套餐不套食物預設；食物只在 optionGroups 為 undefined/null 時套加料（「不要」改由客製化備註填寫）。
+// 已有陣列（含空陣列）一律保留，尊重老闆設定。
+function normalizeFoodItem(item) {
+  if (Array.isArray(item.optionGroups)) {
+    return { ...item, optionGroups: cloneOptionGroups(item.optionGroups) };
+  }
+  if (item.category === 'combo') return { ...item };
+  return {
+    ...item,
+    optionGroups: [
+      instantiateGroup(DEFAULT_OPTION_GROUPS.FOOD_ADDITIONS, item.id, 'additions'),
+    ],
+  };
+}
+
+/**
+ * 對菜單項目進行正規化（不 mutate 輸入，回傳新陣列）：
+ * - 飲料：合併 (大)/(中) 為單一品項，套用容量/甜度/冰塊選項群組；已存 optionGroups 者保留。
+ * - 食物：未設定 optionGroups 時套用預設加料群組；套餐不套。
+ * - 保留其他欄位（tags/includes/image/available 等）與原順序。
+ */
+export function normalizeMenuItems(items) {
+  if (!Array.isArray(items)) return [];
+
+  const drinkGroups = new Map();
+  items.forEach((item) => {
+    if (!item || item.category !== 'drinks') return;
+    const key = drinkBaseName(item.name);
+    if (!drinkGroups.has(key)) drinkGroups.set(key, []);
+    drinkGroups.get(key).push(item);
+  });
+
+  const result = [];
+  const emittedDrinkKeys = new Set();
+  items.forEach((item) => {
+    if (!item) return;
+    if (item.category !== 'drinks') {
+      result.push(normalizeFoodItem(item));
+      return;
+    }
+    const key = drinkBaseName(item.name);
+    if (emittedDrinkKeys.has(key)) return;
+    emittedDrinkKeys.add(key);
+    result.push(normalizeDrinkGroup(drinkGroups.get(key) || [item]));
+  });
+  return result;
+}
+
+/**
+ * 合併套餐與店家菜單：呼叫 mergeCombos (已存在)
+ * 給顧客端／後台載入菜單使用
+ *
+ * @param {Array} items - 正規化後的菜單項目陣列
+ * @returns {Array} 合併套餐後的菜單項目陣列
+ */
+export function prepareMenuItems(items) {
+  return mergeCombos(normalizeMenuItems(items));
 }

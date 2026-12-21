@@ -1,20 +1,82 @@
-@media (max-width: 600px) {
-  .owner-page .qr-link-row {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
+.owner-page .qr-image {
+  display: block;
+  flex: 0 0 auto;
+  width: 200px;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-md, 12px);
+  background: #ffffff;
+  object-fit: contain;
+}
 
+.owner-page .qr-generate-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.owner-page .qr-generate-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-md, 12px);
+  background: #fff;
+  color: var(--ink, #2e2822);
+  font: inherit;
+}
+
+.owner-page .qr-result-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.owner-page .qr-result-controls {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.owner-page .qr-link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.owner-page .qr-link-row code {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.owner-page .qr-result-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.owner-page .owner-panel-heading button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
   .owner-page .qr-link-row code {
     flex-basis: 100%;
   }
 
-  .owner-page .qr-link-row button {
-    width: auto;
-    flex: 1 1 0;
+  .owner-page .qr-result-body {
+    justify-content: center;
   }
 }
 
-/* Print sheet: rendered into document.body only while printing one QR image */
+/* Print sheet: rendered into document.body only while printing the QR image */
 .qr-print-sheet {
   display: none;
 }
@@ -29,17 +91,43 @@
   }
 
   body.qr-printing .qr-print-sheet {
+    display: block;
+    color: #000;
+  }
+
+  body.qr-printing .qr-print-item {
+    margin: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    text-align: center;
+  }
+
+  body.qr-printing .qr-print-item img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 auto;
+  }
+
+  body.qr-printing .qr-print-item figcaption {
+    margin-top: 2mm;
+    font-size: 13px;
+    font-weight: 700;
+    color: #000;
+  }
+
+  /* Single QR: centered and as large as the page allows */
+  body.qr-printing .qr-print-sheet--single {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 100%;
-    min-height: 100vh;
+    min-height: 90vh;
   }
 
-  body.qr-printing .qr-print-sheet img {
-    display: block;
+  body.qr-printing .qr-print-sheet--single .qr-print-item img {
+    width: 130mm;
     max-width: 100%;
-    max-height: 90vh;
+    max-height: 220mm;
     object-fit: contain;
   }
 }

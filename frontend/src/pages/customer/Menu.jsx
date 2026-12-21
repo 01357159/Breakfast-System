@@ -1,15 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { getMenu, MENU_CATEGORIES, COMBO_CATEGORY, isItemAvailable, isComboAvailable, mergeCombos, getMenuImageFallback, isPlaceholderImage } from '../../data/menuData';
+import { getMenu, MENU_CATEGORIES, COMBO_CATEGORY, isItemAvailable, isComboAvailable, prepareMenuItems, getMenuImageFallback, isPlaceholderImage } from '../../data/menuData';
 import { getRemoteMenu } from '../../data/menuService';
 import { buildRestoreCart, restoreCartTarget } from '../../data/orderHistory';
 import { submitCombinedOrders } from '../../data/guestCheckout';
-import { parseFlavorOptions, cartItemKey, parseCartItemKey, itemDisplayName, findMenuItemByKey } from '../../data/menuOptions';
+import { parseFlavorOptions, cartItemKey, parseCartItemKey, itemDisplayName, itemPriceWithOptions, findMenuItemByKey } from '../../data/menuOptions';
 import { buildCustomerQuery } from '../../data/customerNav';
 import CartModal from './CartModal';
 import { placeOrder, cancelGuestOrder, getActiveOrderCount, getQueueAhead, statusLabel, createOrderId } from '../../data/orderService';
 import { fetchPickupSchedule, findNextAvailableSlot } from '../../data/pickupService';
-import { ORDER_TYPE, ORDER_MODE, TAKEOUT_SEAT, normalizeOrderType, normalizeMode, orderTypeLabel, isPaidOrder } from '../../data/orderTypes';
+import { ORDER_TYPE, ORDER_MODE, TAKEOUT_SEAT, normalizeOrderType, normalizeMode, orderTypeLabel, isPaidOrder, shortOrderId } from '../../data/orderTypes';
 import { supabase, rpc } from '../../lib/supabase';
 import { useAuth } from '../../auth/authContext';
 import { useCustomerOrders } from './customerOrderContext';
@@ -141,7 +141,7 @@ export default function Menu() {
   // 桌邊碼會鎖定桌號，顧客不可自行改桌
   const tableId = isTakeout ? null : seatParam;
 
-  const [menuItems, setMenuItems] = useState(() => (supabase ? [] : mergeCombos(getMenu())));
+  const [menuItems, setMenuItems] = useState(() => (supabase ? [] : prepareMenuItems(getMenu())));
   const [menuLoading, setMenuLoading] = useState(() => Boolean(supabase));
   const [menuLoadError, setMenuLoadError] = useState('');
   const [searchText, setSearchText] = useState('');
@@ -189,8 +189,12 @@ export default function Menu() {
   const [isTakingOutSub, setIsTakingOutSub] = useState(false);
   const [lastMainOrderId, setLastMainOrderId] = useState(null);
   const [queueInfo, setQueueInfo] = useState(null);
-  // 多口味品項的口味選擇視窗與載入失敗的圖片（改顯示分類 fallback）
+  // 多口味／客製化選項選擇視窗與載入失敗的圖片（改顯示分類 fallback）
   const [flavorPickerItem, setFlavorPickerItem] = useState(null);
+  // 目前視窗選項：{ [群組 key]: [已選 label...] }；legacy 口味使用 '__legacy__'
+  const [pickerSelection, setPickerSelection] = useState({});
+  // 客製化視窗的「備註」（例如不要蔥）；送出時寫入該 cart key 的 itemNotes
+  const [pickerNote, setPickerNote] = useState('');
   const [brokenImages, setBrokenImages] = useState({});
 
   // 目前操作的購物車：內用主單或外帶子單
@@ -213,7 +217,73 @@ export default function Menu() {
 
   const categoryRefs = useRef({});
   const scrollRef = useRef(null);
+  const tabsRef = useRef(null);
   const pendingScrollRef = useRef('');
+  // 桌機用滑鼠拖曳分類標籤列：記住起點與是否已超過拖曳門檻（避免誤觸 chip click）
+  const tabDragRef = useRef({ active: false, pointerId: null, startX: 0, startScroll: 0, moved: false });
+
+  // 桌機垂直滾輪轉為標籤列橫向捲動；需原生非 passive listener 才能 preventDefault 不讓頁面跟著滾。
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return undefined;
+    const handleWheel = (event) => {
+      if (event.ctrlKey || event.metaKey) return;
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (el.scrollWidth <= el.clientWidth) return;
+      event.preventDefault();
+      el.scrollLeft += event.deltaY;
+    };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  const handleTabsPointerDown = (event) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    const el = tabsRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    tabDragRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startScroll: el.scrollLeft,
+      moved: false,
+    };
+  };
+
+  const handleTabsPointerMove = (event) => {
+    const drag = tabDragRef.current;
+    if (!drag.active || event.pointerId !== drag.pointerId) return;
+    const el = tabsRef.current;
+    if (!el) return;
+    const dx = event.clientX - drag.startX;
+    if (!drag.moved && Math.abs(dx) > 5) {
+      drag.moved = true;
+      try { el.setPointerCapture(event.pointerId); } catch { /* 指標可能已失效 */ }
+    }
+    if (drag.moved) {
+      event.preventDefault();
+      el.scrollLeft = drag.startScroll - dx;
+    }
+  };
+
+  const endTabsDrag = (event) => {
+    const drag = tabDragRef.current;
+    if (!drag.active) return;
+    if (event?.pointerId != null && event.pointerId !== drag.pointerId) return;
+    const el = tabsRef.current;
+    if (el && drag.pointerId != null) {
+      try { el.releasePointerCapture(drag.pointerId); } catch { /* 尚未 capture 或已釋放 */ }
+    }
+    drag.active = false;
+    drag.pointerId = null;
+  };
+
+  const handleTabsClickCapture = (event) => {
+    if (!tabDragRef.current.moved) return;
+    tabDragRef.current.moved = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
 
   // 從「我的最愛」切回一般分類時，等分類區塊重新渲染後再滾動定位。
   useEffect(() => {
@@ -244,7 +314,7 @@ export default function Menu() {
 
   // 菜單更新時同步整理兩個購物車，避免留下已不存在的品項
   function applyMenu(items) {
-    const merged = mergeCombos(items);
+    const merged = prepareMenuItems(items);
     setMenuItems(merged);
     setCart((prev) => organizeCart(prev, merged));
     setTakeoutSubOrderCart((prev) => organizeCart(prev, merged));
@@ -477,11 +547,73 @@ export default function Menu() {
     }));
   };
 
+  const LEGACY_GROUP_KEY = '__legacy__';
+
+  const pickerGroupKey = (group, index) => group.id || `group-${index}`;
+
+  const openPicker = (item) => {
+    setFlavorPickerItem(item);
+    setPickerSelection({});
+    setPickerNote('');
+  };
+
+  const closePicker = () => {
+    setFlavorPickerItem(null);
+    setPickerSelection({});
+    setPickerNote('');
+  };
+
+  const togglePickerChoice = (groupKey, label, isSingle) => {
+    setPickerSelection((prev) => {
+      const current = prev[groupKey] || [];
+      if (isSingle) return { ...prev, [groupKey]: [label] };
+      return {
+        ...prev,
+        [groupKey]: current.includes(label)
+          ? current.filter((entry) => entry !== label)
+          : [...current, label],
+      };
+    });
+  };
+
+  // 組合 flavor 字串：legacy 口味在前，再依 optionGroups 順序把已選 labels 以 ／ 連接。
+  const buildPickerFlavor = (item, selection) => {
+    if (!item) return '';
+    const parts = [];
+    const legacy = parseFlavorOptions(item);
+    const legacySelected = selection[LEGACY_GROUP_KEY] || [];
+    if (legacy.length > 0 && legacySelected[0]) parts.push(legacySelected[0]);
+    (item.optionGroups || []).forEach((group, gi) => {
+      if (!Array.isArray(group.choices)) return;
+      const chosen = selection[pickerGroupKey(group, gi)] || [];
+      group.choices.forEach((choice) => {
+        if (chosen.includes(choice.label)) parts.push(choice.label);
+      });
+    });
+    return parts.join('／');
+  };
+
+  const pickerRequiredMet = (item, selection) => {
+    if (!item) return false;
+    const legacy = parseFlavorOptions(item);
+    if (legacy.length > 0 && !(selection[LEGACY_GROUP_KEY] || [])[0]) return false;
+    return (item.optionGroups || []).every((group, gi) => {
+      if (!group.required) return true;
+      if (!Array.isArray(group.choices) || group.choices.length === 0) return true;
+      return (selection[pickerGroupKey(group, gi)] || []).length > 0;
+    });
+  };
+
   // 多口味品項：選好口味後以 id::口味 加入購物車。
+  // flavour 為 / 或 正斜線分隔的選項字串（例如 "大／半糖／少冰"）
   const handlePickFlavor = (item, flavor) => {
     if (!item || !isItemAvailable(item)) return;
-    handleIncrease(cartItemKey(item.id, flavor));
-    setFlavorPickerItem(null);
+    const flavorString = flavor || '';
+    const key = cartItemKey(item.id, flavorString);
+    handleIncrease(key);
+    // 空白備註不覆蓋購物車裡既有的備註
+    if (String(pickerNote || '').trim()) handleItemNoteChange(key, pickerNote);
+    closePicker();
   };
 
   const clearItemNote = (itemKey) => {
@@ -557,7 +689,7 @@ export default function Menu() {
   const totalCount = cartEntries.reduce((sum, [, qty]) => sum + qty, 0);
   const totalPrice = cartEntries.reduce((sum, [key, qty]) => {
     const item = findMenuItemByKey(menuItems, key);
-    return sum + (item ? item.price * qty : 0);
+    return sum + (item ? itemPriceWithOptions(item, parseCartItemKey(key).flavor) * qty : 0);
   }, 0);
   const activeUnavailableNames = unavailableCartNames(activeCart, menuItems);
 
@@ -566,13 +698,13 @@ export default function Menu() {
   const mainCount = mainEntries.reduce((sum, [, qty]) => sum + qty, 0);
   const mainTotal = mainEntries.reduce((sum, [key, qty]) => {
     const item = findMenuItemByKey(menuItems, key);
-    return sum + (item ? item.price * qty : 0);
+    return sum + (item ? itemPriceWithOptions(item, parseCartItemKey(key).flavor) * qty : 0);
   }, 0);
   const subEntries = Object.entries(takeoutSubOrderCart).filter(isOrderableEntry);
   const subCount = subEntries.reduce((sum, [, qty]) => sum + qty, 0);
   const subTotal = subEntries.reduce((sum, [key, qty]) => {
     const item = findMenuItemByKey(menuItems, key);
-    return sum + (item ? item.price * qty : 0);
+    return sum + (item ? itemPriceWithOptions(item, parseCartItemKey(key).flavor) * qty : 0);
   }, 0);
 
   const query = searchText.trim().toLowerCase();
@@ -604,7 +736,7 @@ export default function Menu() {
 
   const handleCancelOrder = async (order) => {
     if (orderActionBusy) return;
-    if (!window.confirm(`確定要取消訂單 #${order.orderId} 嗎？`)) return;
+    if (!window.confirm(`確定要取消訂單 ${shortOrderId(order.orderId)} 嗎？`)) return;
     setOrderActionBusy(true);
     setOrderError('');
     try {
@@ -685,7 +817,7 @@ export default function Menu() {
       <button
         type="button"
         className={`menu-fav-btn ${favorited ? 'favorited' : ''}`}
-        onClick={() => handleToggleFavorite(item.id)}
+        onClick={(event) => { event.stopPropagation(); handleToggleFavorite(item.id); }}
         aria-pressed={favorited}
         aria-label={favorited ? `★ 取消收藏 ${item.name}` : `☆ 收藏 ${item.name}`}
       >
@@ -701,7 +833,7 @@ export default function Menu() {
       <button
         type="button"
         className={`menu-like-btn ${liked ? 'liked' : ''}`}
-        onClick={() => toggleLike(key)}
+        onClick={(event) => { event.stopPropagation(); toggleLike(key); }}
         aria-pressed={liked}
         aria-label={`${liked ? '❤️' : '🤍'} ${count} ${liked ? '取消按讚' : '按讚'} ${name}`}
       >
@@ -739,12 +871,13 @@ export default function Menu() {
       const { id, flavor } = parseCartItemKey(key);
       const item = menuItems.find(i => i.id === id);
       const itemNote = String(itemNotes[`${notesScope}:${key}`] || '').trim().slice(0, ITEM_NOTE_MAX);
+      const unitPrice = itemPriceWithOptions(item, flavor);
       return {
         id: item.id,
         name: itemDisplayName(item.name, flavor),
-        price: item.price,
+        price: unitPrice,
         qty,
-        subtotal: item.price * qty,
+        subtotal: unitPrice * qty,
         ...(itemNote ? { note: itemNote } : {}),
       };
     });
@@ -860,14 +993,15 @@ export default function Menu() {
     try {
       // Recheck both carts immediately before submitting, even if a tab missed a menu update.
       const latest = supabase ? await getRemoteMenu() : getMenu();
-      const freshMenu = mergeCombos(latest);
+      const freshMenu = prepareMenuItems(latest);
       const carts = combined ? [cart, takeoutSubOrderCart] : [activeCart];
       const blocked = carts.flatMap(current => unavailableCartNames(current, freshMenu));
       const changed = carts.some(current => Object.keys(current).some(key => {
         const before = findMenuItemByKey(menuItems, key);
         const after = findMenuItemByKey(freshMenu, key);
         return !before || !after || before.price !== after.price || before.name !== after.name
-          || JSON.stringify(before.includes) !== JSON.stringify(after.includes);
+          || JSON.stringify(before.includes) !== JSON.stringify(after.includes)
+          || JSON.stringify(before.optionGroups) !== JSON.stringify(after.optionGroups);
       }));
       if (blocked.length || changed) {
         applyMenu(latest);
@@ -913,7 +1047,7 @@ export default function Menu() {
         if (result.subError) {
           setIsTakingOutSub(true);
           setIsCartOpen(true);
-          setOrderError(`內用主單已送出（#${result.main.orderId}），外帶子單送出失敗：${result.subError.message}。請重試外帶子單。`);
+          setOrderError(`內用主單已送出（${shortOrderId(result.main.orderId)}），外帶子單送出失敗：${result.subError.message}。請重試外帶子單。`);
           return;
         }
         submitted = result.main;
@@ -1064,7 +1198,15 @@ export default function Menu() {
         )}
       </div>
 
-      <div className="menu-tabs-horizontal">
+      <div
+        className="menu-tabs-horizontal"
+        ref={tabsRef}
+        onPointerDown={handleTabsPointerDown}
+        onPointerMove={handleTabsPointerMove}
+        onPointerUp={endTabsDrag}
+        onPointerCancel={endTabsDrag}
+        onClickCapture={handleTabsClickCapture}
+      >
         <button
           type="button"
           className={`menu-tab-chip menu-fav-tab ${favoriteView ? 'active' : ''}`}
@@ -1130,6 +1272,11 @@ export default function Menu() {
                     const itemKey = cartItemKey(item.id);
                     const flavors = parseFlavorOptions(item);
                     const hasFlavors = flavors.length > 0;
+                    const hasOptions = (Array.isArray(item.optionGroups) && item.optionGroups.length > 0) || hasFlavors;
+                    const minRequiredExtra = (item.optionGroups || []).reduce((sum, group) => {
+                      if (!group.required || !Array.isArray(group.choices) || group.choices.length === 0) return sum;
+                      return sum + Math.min(...group.choices.map((choice) => Number(choice.priceDelta) || 0));
+                    }, 0);
                     const qty = Object.entries(activeCart)
                       .filter(([key]) => parseCartItemKey(key).id === item.id)
                       .reduce((sum, [, count]) => sum + Number(count || 0), 0);
@@ -1140,8 +1287,21 @@ export default function Menu() {
                       ? ''
                       : (isPlaceholderImage(item.image) ? (CATEGORY_DEFAULT_IMAGES[item.category] || '') : item.image);
                     const fallback = getMenuImageFallback(item.category);
+                    const cardInteractive = !soldOut && hasOptions;
                     return (
-                      <div key={item.id} className={`menu-item-card ${soldOut ? 'sold-out' : ''}`}>
+                      <div
+                        key={item.id}
+                        className={`menu-item-card ${soldOut ? 'sold-out' : ''} ${cardInteractive ? 'clickable' : ''}`}
+                        role={cardInteractive ? 'button' : undefined}
+                        tabIndex={cardInteractive ? 0 : undefined}
+                        onClick={cardInteractive ? () => openPicker(item) : undefined}
+                        onKeyDown={cardInteractive ? (event) => {
+                          if (event.target !== event.currentTarget) return;
+                          if (event.key !== 'Enter' && event.key !== ' ') return;
+                          event.preventDefault();
+                          openPicker(item);
+                        } : undefined}
+                      >
                         <div className="menu-item-text-group">
                           {(tags.length > 0 || soldOut) && (
                             <div className="menu-item-tags">
@@ -1161,35 +1321,35 @@ export default function Menu() {
                               {item.originalPrice > item.price && (
                                 <span className="menu-item-original-price">${item.originalPrice}</span>
                               )}
-                              <span className="menu-item-price">${item.price}</span>
+                              <span className="menu-item-price">${item.price}{minRequiredExtra > 0 ? ' 起' : ''}</span>
                             </span>
                             {likeLabel(`menu:${item.id}`, item.name)}
                             {favoriteLabel(item)}
                             
                             {soldOut ? (
-                              <button className="menu-plus-btn soldout" disabled aria-label={`${item.name} 今日售完`}>
+                              <button className="menu-plus-btn soldout" disabled onClick={(event) => event.stopPropagation()} aria-label={`${item.name} 今日售完`}>
                                 售完
                               </button>
-                            ) : hasFlavors ? (
+                            ) : hasOptions ? (
                               <div className="menu-flavor-control">
                                 {qty > 0 && <span className="menu-flavor-qty">已選 {qty}</span>}
                                 <button
                                   className="menu-plus-btn"
-                                  onClick={() => setFlavorPickerItem(item)}
-                                  aria-label={`+ 選擇 ${item.name} 口味`}
+                                  onClick={(event) => { event.stopPropagation(); openPicker(item); }}
+                                  aria-label={`+ 選擇 ${item.name} 選項`}
                                 >
                                   +
                                 </button>
                               </div>
                             ) : qty === 0 ? (
-                              <button className="menu-plus-btn" onClick={() => handleIncrease(itemKey)} aria-label={`+ 加入 ${item.name}`}>
+                              <button className="menu-plus-btn" onClick={(event) => { event.stopPropagation(); handleIncrease(itemKey); }} aria-label={`+ 加入 ${item.name}`}>
                                 +
                               </button>
                             ) : (
                               <div className="menu-counter-control">
-                                <button className="counter-btn" onClick={() => handleDecrease(itemKey)} aria-label={`- 減少 ${item.name}`}>-</button>
+                                <button className="counter-btn" onClick={(event) => { event.stopPropagation(); handleDecrease(itemKey); }} aria-label={`- 減少 ${item.name}`}>-</button>
                                 <span className="counter-num">{qty}</span>
-                                <button className="counter-btn" onClick={() => handleIncrease(itemKey)} aria-label={`+ 增加 ${item.name}`}>+</button>
+                                <button className="counter-btn" onClick={(event) => { event.stopPropagation(); handleIncrease(itemKey); }} aria-label={`+ 增加 ${item.name}`}>+</button>
                               </div>
                             )
                             }
@@ -1229,17 +1389,21 @@ export default function Menu() {
         </div>
       )}
 
-      {/* 4. 底部購物車預覽列 */}
+      {/* 4. 浮動購物車 */}
       {(totalCount > 0 || activeUnavailableNames.length > 0) && (
-        <div className="menu-footer-bar" onClick={() => setIsCartOpen(true)}>
-          <div className="menu-cart-info">
-            <span>{isTakingOutSub ? '外帶子單已選' : '已選'} <b>{totalCount}</b> 項</span>
+        <button
+          type="button"
+          className="menu-footer-bar"
+          onClick={() => setIsCartOpen(true)}
+        >
+          <span className="menu-cart-info">
+            <span>🛒 {isTakingOutSub ? '外帶子單已選' : '已選'} <b>{totalCount}</b> 項</span>
             <span className="menu-total-price">總計 ${totalPrice}</span>
-          </div>
-          <button className="menu-checkout-btn">
+          </span>
+          <span className="menu-checkout-btn">
             查看購物車 ➔
-          </button>
-        </div>
+          </span>
+        </button>
       )}
 
       {/* 內用時若已建立外帶子單，固定顯示切換入口 */}
@@ -1250,41 +1414,110 @@ export default function Menu() {
         </div>
       )}
 
-      {/* 多口味選擇視窗 */}
-      {flavorPickerItem && (
-        <div className="cart-modal-overlay" onClick={() => setFlavorPickerItem(null)}>
-          <div
-            className="cart-modal-content flavor-picker-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="flavor-picker-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="cart-modal-header">
-              <h3 id="flavor-picker-title">選擇口味</h3>
-              <button type="button" className="cart-close-btn" onClick={() => setFlavorPickerItem(null)} aria-label="✕ 關閉口味選單">✕</button>
-            </div>
-            <div className="flavor-picker-body">
-              <p className="flavor-picker-item-name">{flavorPickerItem.name}</p>
-              <div className="flavor-picker-options">
-                {parseFlavorOptions(flavorPickerItem).map(flavor => {
-                  const count = activeCart[cartItemKey(flavorPickerItem.id, flavor)] || 0;
-                  return (
-                    <button
-                      key={flavor}
-                      type="button"
-                      className="flavor-option-btn"
-                      onClick={() => handlePickFlavor(flavorPickerItem, flavor)}
-                    >
-                      {flavor}{count > 0 ? ` × ${count}` : ''}
-                    </button>
-                  );
-                })}
+      {/* 多口味／客製化選項視窗 */}
+      {flavorPickerItem && (() => {
+        const item = flavorPickerItem;
+        const legacyFlavors = parseFlavorOptions(item);
+        const groups = (item.optionGroups || []).filter(
+          (group) => Array.isArray(group.choices) && group.choices.length > 0,
+        );
+        const flavorString = buildPickerFlavor(item, pickerSelection);
+        const pickerPrice = itemPriceWithOptions(item, flavorString);
+        const canAdd = pickerRequiredMet(item, pickerSelection);
+        return (
+          <div className="cart-modal-overlay" onClick={closePicker}>
+            <div
+              className="cart-modal-content flavor-picker-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="flavor-picker-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="cart-modal-header">
+                <h3 id="flavor-picker-title">選擇選項</h3>
+                <button type="button" className="cart-close-btn" onClick={closePicker} aria-label="✕ 關閉選項選單">✕</button>
+              </div>
+              <div className="flavor-picker-body">
+                <p className="flavor-picker-item-name">{item.name}</p>
+                <div className="flavor-picker-groups">
+                  {legacyFlavors.length > 0 && (
+                    <div className="flavor-picker-group" role="group" aria-label="口味">
+                      <span className="flavor-picker-group-label">口味 *</span>
+                      <div className="flavor-picker-choices">
+                        {legacyFlavors.map((label) => {
+                          const selected = (pickerSelection[LEGACY_GROUP_KEY] || []).includes(label);
+                          return (
+                            <button
+                              key={label}
+                              type="button"
+                              className={`flavor-option-btn ${selected ? 'selected' : ''}`}
+                              aria-pressed={selected}
+                              onClick={() => togglePickerChoice(LEGACY_GROUP_KEY, label, true)}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  {groups.map((group, gi) => {
+                    const groupKey = pickerGroupKey(group, gi);
+                    const chosen = pickerSelection[groupKey] || [];
+                    const isSingle = group.type !== 'multi';
+                    return (
+                      <div key={groupKey} className="flavor-picker-group" role="group" aria-label={group.name}>
+                        <span className="flavor-picker-group-label">
+                          {group.name}{group.required ? ' *' : ''}
+                        </span>
+                        <div className="flavor-picker-choices">
+                          {group.choices.map((choice) => {
+                            const selected = chosen.includes(choice.label);
+                            const delta = Number(choice.priceDelta) || 0;
+                            return (
+                              <button
+                                key={choice.id || choice.label}
+                                type="button"
+                                className={`flavor-option-btn ${selected ? 'selected' : ''}`}
+                                aria-pressed={selected}
+                                onClick={() => togglePickerChoice(groupKey, choice.label, isSingle)}
+                              >
+                                {choice.label}{delta > 0 ? ` +$${delta}` : ''}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flavor-picker-note">
+                  <label className="flavor-picker-group-label" htmlFor="flavor-picker-note">備註</label>
+                  <textarea
+                    id="flavor-picker-note"
+                    className="flavor-picker-note-input"
+                    value={pickerNote}
+                    onChange={(event) => setPickerNote(event.target.value.slice(0, ITEM_NOTE_MAX))}
+                    placeholder="不要什麼？例如：不要蔥、不要醬油膏"
+                    maxLength={ITEM_NOTE_MAX}
+                    rows={2}
+                  />
+                </div>
+                <div className="flavor-picker-footer">
+                  <button
+                    type="button"
+                    className="cart-submit-btn"
+                    disabled={!canAdd}
+                    onClick={() => handlePickFlavor(item, flavorString)}
+                  >
+                    加入購物車 ${pickerPrice}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* 5. 購物車彈窗 */}
       <CartModal 
@@ -1356,7 +1589,7 @@ export default function Menu() {
                 <div><dt>桌號</dt><dd>{placedOrder.tableId || placedOrder.seat}</dd></div>
               )}
               <div><dt>總金額</dt><dd className="order-success-price">${placedOrder.totalPrice}</dd></div>
-              <div><dt>訂單編號</dt><dd>#{placedOrder.orderId}</dd></div>
+              <div><dt>訂單編號</dt><dd>{shortOrderId(placedOrder.orderId)}</dd></div>
               <div><dt>付款狀態</dt><dd>{isPaidOrder(placedOrder) ? '已付款' : '現場付款（未付款）'}</dd></div>
             </dl>
 
@@ -1367,7 +1600,7 @@ export default function Menu() {
                   <div><dt>取餐識別</dt><dd>{placedOrder.subOrder.pickupRef || '未填'}</dd></div>
                   <div><dt>取餐方式</dt><dd>盡快取餐（約 {placedOrder.subOrder.pickupTime}）</dd></div>
                   <div><dt>總金額</dt><dd>${placedOrder.subOrder.totalPrice}</dd></div>
-                  <div><dt>訂單編號</dt><dd>#{placedOrder.subOrder.orderId}</dd></div>
+                  <div><dt>訂單編號</dt><dd>{shortOrderId(placedOrder.subOrder.orderId)}</dd></div>
                   <div><dt>付款狀態</dt><dd>{isPaidOrder(placedOrder.subOrder) ? '已付款' : '現場付款（未付款）'}</dd></div>
                 </dl>
               </div>
@@ -1519,7 +1752,7 @@ export default function Menu() {
                     className={`order-status-tab ${activeOrder?.orderId === order.orderId ? 'active' : ''}`}
                     onClick={() => setSelectedOrderId(order.orderId)}
                   >
-                    {orderTypeLabel(order.orderType)} #{String(order.orderId).slice(-4)}
+                    {orderTypeLabel(order.orderType)} {shortOrderId(order.orderId)}
                   </button>
                 ))}
               </div>
@@ -1545,7 +1778,7 @@ export default function Menu() {
                 [activeOrder].filter(Boolean).map(order => (
                   <div key={order.orderId} className="order-status-card">
                     <div className="order-status-meta">
-                      <span>編號: {order.orderId}</span>
+                      <span>編號: {shortOrderId(order.orderId)}</span>
                       <span>{order.createdAt}</span>
                     </div>
 
@@ -1559,7 +1792,7 @@ export default function Menu() {
                           : `桌號：${order.tableId || order.seat}`}
                       </span>
                       {order.parentOrderId && (
-                        <span className="order-status-parent">外帶子單 · 主單 #{order.parentOrderId}</span>
+                        <span className="order-status-parent">外帶子單 · 主單 {shortOrderId(order.parentOrderId)}</span>
                       )}
                       <span className={`order-payment-tag ${isPaidOrder(order) ? 'paid' : 'unpaid'}`}>
                         {isPaidOrder(order) ? '💳 已付款' : '💳 現場付款（未付款）'}
@@ -1570,7 +1803,7 @@ export default function Menu() {
                     <div className="order-callout">
                       {normalizeOrderType(order.orderType) === ORDER_TYPE.TAKEOUT && order.pickupNo
                         ? `取餐序號 ${order.pickupNo}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`
-                        : `#${order.orderId}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`}
+                        : `${shortOrderId(order.orderId)}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`}
                     </div>
 
                     {/* 精簡狀態顯示 */}

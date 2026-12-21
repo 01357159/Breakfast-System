@@ -3,6 +3,7 @@ import { useAuth } from '../auth/authContext';
 import AuthControls from '../auth/AuthControls';
 import { rpc } from '../lib/supabase';
 import { claimReceiptOrders } from '../data/orderService';
+import { shortOrderId } from '../data/orderTypes';
 import ReviewForm from './ReviewForm';
 import { getReviewComposerState } from './reviewComposerState';
 import { useLikes } from '../utils/useLikes';
@@ -130,7 +131,64 @@ export default function ReviewBoard({ owner = false }) {
     setComposerOpen(false);
   }
 
-  return <section className="review-board" aria-label={owner ? '顧客評論管理' : '顧客評價'}>
+  const summaryBlock = <div className="review-summary"><div><strong>{average}</strong><span> / 5</span><p>{reviews.length} 則已驗證用餐評論</p></div>
+    <div className="review-distribution">{[5,4,3,2,1].map(star => {
+      const count = reviews.filter(r => r.rating === star).length;
+      return <div key={star}><span>{star} ★</span><meter aria-label={`${star} 星 ${count} 則`} min="0" max={Math.max(1,reviews.length)} value={count} /><span>{count}</span></div>;
+    })}</div></div>;
+
+  const composeBlock = !owner && <section className="review-compose">
+    <div className="review-compose-heading">
+      <div><h3>留下您的評價</h3><p>{auth.user ? composer.message : '點餐不需登入。餐點完成後，再使用 Google 登入分享心得。'}</p></div>
+      {auth.user && <button type="button" className="review-write-button" onClick={startReview}>★ 撰寫評論</button>}
+    </div>
+    {auth.user && !customer && <p className="review-hint">{composer.message}</p>}
+    {customer && <>
+      <p className="review-hint">每筆已完成訂單可留下一則評論。認領前請保留點餐時使用的瀏覽器資料。</p>
+      {composerOpen && available.length > 1 && <label>選擇已完成訂單<select value={selectedOrder} disabled={!!editing} onChange={e => setSelectedOrder(e.target.value)}>
+        <option value="">請選擇一筆訂單</option>
+        {available.map(o => <option value={o.orderId} key={o.orderId}>{o.createdDate} · {shortOrderId(o.orderId)}</option>)}
+      </select></label>}
+      {composerOpen && selectedOrder && !editing && <ReviewForm key={selectedOrder} onSave={form => save(selectedOrder,form)} onCancel={closeComposer} />}
+    </>}
+  </section>;
+
+  const listBlock = <>
+    {reviews.length > 0 && <div className="review-controls">
+      <label>篩選<select value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="all">全部</option>
+        <option value="five">5 星</option>
+        <option value="low">1–3 星</option>
+        <option value="reply">有店家回覆</option>
+      </select></label>
+      <label>排序<select value={sort} onChange={e => setSort(e.target.value)}>
+        <option value="newest">最新優先</option>
+        <option value="high">評分高到低</option>
+        <option value="low">評分低到高</option>
+      </select></label>
+    </div>}
+    {!reviews.length && !error && <div className="review-empty"><span aria-hidden="true">☀</span><h3>第一則早餐故事，等您分享</h3><p>完成用餐後，留下星等與心得吧。</p></div>}
+    {reviews.length > 0 && !visibleReviews.length && <div className="review-empty"><p>目前沒有符合條件的評論</p></div>}
+    <div className="review-list">{visibleReviews.map(review => <article className="review-card" key={review.id}>
+      <header><div className="review-avatar" aria-hidden="true">{review.display_name.slice(0,1)}</div><div><strong>{review.display_name}</strong><p><span className="review-verified">✓ 已驗證用餐</span> · <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString('zh-TW')}</time></p></div></header>
+      <p className="review-stars" aria-label={`${review.rating} 顆星，滿分 5 顆星`}>{'★'.repeat(review.rating)}<span>{'☆'.repeat(5-review.rating)}</span></p>
+      {editing === review.id ? <ReviewForm initial={review} onSave={form => save(ownOrders.get(review.id).orderId,form)} onCancel={() => setEditing(null)} /> : <p className="review-body">{review.body}</p>}
+      {review.updated_at !== review.created_at && <small className="review-hint">已編輯</small>}
+      <div className="review-like-row"><LikeButton likeKey={`review:${review.id}`} likes={likes} counts={likeCounts} onToggle={toggleLike} /></div>
+      {!owner && customer && ownOrders.has(review.id) && editing !== review.id && <div className="review-actions">
+        <button className="secondary" type="button" disabled={!!editing || !!selectedOrder} onClick={() => setEditing(review.id)}>編輯</button>
+        <button className="danger" type="button" onClick={() => setDeleting(review.id)}>刪除</button>
+      </div>}
+      {deleting === review.id && <div className="review-delete" role="alert"><p>確定刪除這則評論？星等與店家回覆也會一併移除。</p><div className="review-actions">
+        <button className="danger" type="button" disabled={busy} onClick={remove}>{busy ? '刪除中…' : '確定刪除'}</button>
+        <button className="secondary" type="button" disabled={busy} onClick={() => setDeleting(null)}>取消</button>
+      </div></div>}
+      {review.reply && <aside className="review-reply"><strong>店家回覆</strong><p className="review-body">{review.reply.body}</p><small>{new Date(review.reply.updated_at).toLocaleDateString('zh-TW')}</small></aside>}
+      {owner && auth.isOwner && (replying === review.id ? <ReplyForm review={review} onCancel={() => setReplying(null)} onSaved={() => { setReplying(null); setNotice('店家回覆已發布。'); refresh(); }} /> : <div className="review-actions"><button type="button" onClick={() => setReplying(review.id)}>{review.reply ? '編輯店家回覆' : '回覆顧客'}</button></div>)}
+    </article>)}</div>
+  </>;
+
+  return <section className={`review-board${owner ? ' review-board--owner' : ''}`} aria-label={owner ? '顧客評論管理' : '顧客評價'}>
     <header className="review-heading"><div><span className="review-eyebrow">每一份回饋，都讓早餐更好</span><h2>{owner ? '顧客評論管理' : '大家的早餐時光'}</h2></div>
       <button type="button" className="secondary" disabled={!auth.configured || loading} onClick={refresh}>重新整理</button></header>
     {!auth.configured ? <div className="review-empty"><h3>評論服務準備中</h3><p>目前為本機展示模式，未連線雲端服務（Supabase 尚未設定），Google 登入與評論暫不開放；仍可直接點餐。</p></div> : <>
@@ -140,60 +198,12 @@ export default function ReviewBoard({ owner = false }) {
       {loading && <p role="status">正在載入評論…</p>}
       {error && <p role="alert" className="review-error">載入失敗：{error}。請重試。</p>}
       {notice && <p role="status" className="review-notice">{notice}</p>}
-      {!loading && <>
-        <div className="review-summary"><div><strong>{average}</strong><span> / 5</span><p>{reviews.length} 則已驗證用餐評論</p></div>
-          <div className="review-distribution">{[5,4,3,2,1].map(star => {
-            const count = reviews.filter(r => r.rating === star).length;
-            return <div key={star}><span>{star} ★</span><meter aria-label={`${star} 星 ${count} 則`} min="0" max={Math.max(1,reviews.length)} value={count} /><span>{count}</span></div>;
-          })}</div></div>
-        {!owner && <section className="review-compose">
-          <div className="review-compose-heading">
-            <div><h3>留下您的評價</h3><p>{auth.user ? composer.message : '點餐不需登入。餐點完成後，再使用 Google 登入分享心得。'}</p></div>
-            {auth.user && <button type="button" className="review-write-button" onClick={startReview}>★ 撰寫評論</button>}
-          </div>
-          {auth.user && !customer && <p className="review-hint">{composer.message}</p>}
-          {customer && <>
-            <p className="review-hint">每筆已完成訂單可留下一則評論。認領前請保留點餐時使用的瀏覽器資料。</p>
-            {composerOpen && available.length > 1 && <label>選擇已完成訂單<select value={selectedOrder} disabled={!!editing} onChange={e => setSelectedOrder(e.target.value)}>
-              <option value="">請選擇一筆訂單</option>
-              {available.map(o => <option value={o.orderId} key={o.orderId}>{o.createdDate} · {o.orderId.slice(-8)}</option>)}
-            </select></label>}
-            {composerOpen && selectedOrder && !editing && <ReviewForm key={selectedOrder} onSave={form => save(selectedOrder,form)} onCancel={closeComposer} />}
-          </>}
-        </section>}
-        {reviews.length > 0 && <div className="review-controls">
-          <label>篩選<select value={filter} onChange={e => setFilter(e.target.value)}>
-            <option value="all">全部</option>
-            <option value="five">5 星</option>
-            <option value="low">1–3 星</option>
-            <option value="reply">有店家回覆</option>
-          </select></label>
-          <label>排序<select value={sort} onChange={e => setSort(e.target.value)}>
-            <option value="newest">最新優先</option>
-            <option value="high">評分高到低</option>
-            <option value="low">評分低到高</option>
-          </select></label>
-        </div>}
-        {!reviews.length && !error && <div className="review-empty"><span aria-hidden="true">☀</span><h3>第一則早餐故事，等您分享</h3><p>完成用餐後，留下星等與心得吧。</p></div>}
-        {reviews.length > 0 && !visibleReviews.length && <div className="review-empty"><p>目前沒有符合條件的評論</p></div>}
-        <div className="review-list">{visibleReviews.map(review => <article className="review-card" key={review.id}>
-          <header><div className="review-avatar" aria-hidden="true">{review.display_name.slice(0,1)}</div><div><strong>{review.display_name}</strong><p><span className="review-verified">✓ 已驗證用餐</span> · <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString('zh-TW')}</time></p></div></header>
-          <p className="review-stars" aria-label={`${review.rating} 顆星，滿分 5 顆星`}>{'★'.repeat(review.rating)}<span>{'☆'.repeat(5-review.rating)}</span></p>
-          {editing === review.id ? <ReviewForm initial={review} onSave={form => save(ownOrders.get(review.id).orderId,form)} onCancel={() => setEditing(null)} /> : <p className="review-body">{review.body}</p>}
-          {review.updated_at !== review.created_at && <small className="review-hint">已編輯</small>}
-          <div className="review-like-row"><LikeButton likeKey={`review:${review.id}`} likes={likes} counts={likeCounts} onToggle={toggleLike} /></div>
-          {!owner && customer && ownOrders.has(review.id) && editing !== review.id && <div className="review-actions">
-            <button className="secondary" type="button" disabled={!!editing || !!selectedOrder} onClick={() => setEditing(review.id)}>編輯</button>
-            <button className="danger" type="button" onClick={() => setDeleting(review.id)}>刪除</button>
-          </div>}
-          {deleting === review.id && <div className="review-delete" role="alert"><p>確定刪除這則評論？星等與店家回覆也會一併移除。</p><div className="review-actions">
-            <button className="danger" type="button" disabled={busy} onClick={remove}>{busy ? '刪除中…' : '確定刪除'}</button>
-            <button className="secondary" type="button" disabled={busy} onClick={() => setDeleting(null)}>取消</button>
-          </div></div>}
-          {review.reply && <aside className="review-reply"><strong>店家回覆</strong><p className="review-body">{review.reply.body}</p><small>{new Date(review.reply.updated_at).toLocaleDateString('zh-TW')}</small></aside>}
-          {owner && auth.isOwner && (replying === review.id ? <ReplyForm review={review} onCancel={() => setReplying(null)} onSaved={() => { setReplying(null); setNotice('店家回覆已發布。'); refresh(); }} /> : <div className="review-actions"><button type="button" onClick={() => setReplying(review.id)}>{review.reply ? '編輯店家回覆' : '回覆顧客'}</button></div>)}
-        </article>)}</div>
-      </>}
+      {!loading && (owner
+        ? <>{summaryBlock}{composeBlock}{listBlock}</>
+        : <div className="review-layout">
+          <div className="review-side">{summaryBlock}{composeBlock}</div>
+          <div className="review-main">{listBlock}</div>
+        </div>)}
     </>}
   </section>;
 }

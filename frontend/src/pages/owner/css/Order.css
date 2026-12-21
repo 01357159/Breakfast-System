@@ -156,6 +156,19 @@
   color: #ffffff;
 }
 
+.owner-page .order-actions .pay-button {
+  background: var(--brand-strong, #b93a0b);
+  border-color: var(--brand-strong, #b93a0b);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(185, 58, 11, 0.22);
+}
+
+.owner-page .order-actions .pay-button:hover:not(:disabled) {
+  background: #9d310a;
+  border-color: #9d310a;
+  color: #ffffff;
+}
+
 .owner-page .order-actions button:disabled {
   opacity: 0.55;
   cursor: wait;
@@ -172,10 +185,20 @@
   font-size: 15px;
 }
 
-/* 訂單狀態分頁 */
-.owner-order-status-tabs {
+/* 訂單狀態分頁與取餐方式篩選：桌機同一列、窄螢幕換行 */
+.owner-page .owner-order-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: 8px;
   margin-bottom: 24px;
+}
+
+.owner-page .owner-order-filter-bar .owner-order-status-tabs,
+.owner-page .owner-order-filter-bar .owner-order-filters {
+  margin: 0;
 }
 
 .owner-order-status-tabs button {
@@ -183,7 +206,7 @@
 }
 
 /* 訂單分頁中的空白提示 */
-.owner-order-status-tabs + .empty-message {
+.owner-order-filter-bar + .empty-message {
   margin: 0;
   border-radius: var(--radius-md, 12px);
   background: var(--surface, #fffdf9);
@@ -229,15 +252,304 @@
   font-weight: 600;
 }
 
+/* 收款結帳付款頁 */
+.owner-page .payment-page {
+  max-width: 640px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+
+.owner-page .payment-summary {
+  padding: 18px;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-raised, #ffffff);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(74, 47, 24, 0.08));
+}
+
+.owner-page .payment-summary-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.owner-page .payment-summary-heading h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--ink, #2a211b);
+}
+
+.owner-page .payment-summary p {
+  margin: 4px 0;
+  color: var(--ink-soft, #5c5046);
+  font-size: 14px;
+}
+
+.owner-page .payment-summary p.payment-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line-strong, #d9c7ae);
+  color: var(--ink, #2a211b);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.owner-page .payment-summary p.payment-total b {
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--brand-ink, #8c2f0a);
+  white-space: nowrap;
+}
+
+.owner-page .payment-methods {
+  margin-top: 18px;
+}
+
+.owner-page .payment-section-label {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #2a211b);
+}
+
+.owner-page .payment-method-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.owner-page .payment-method-chip {
+  flex: 1 1 120px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface-raised, #ffffff);
+  color: var(--ink, #2a211b);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.owner-page .payment-method-chip:hover:not(:disabled) {
+  background: var(--brand-soft, #ffe8d4);
+  border-color: var(--brand, #d9480f);
+  color: var(--brand-ink, #8c2f0a);
+}
+
+.owner-page .payment-method-chip.active {
+  background: var(--brand-strong, #b93a0b);
+  border-color: var(--brand-strong, #b93a0b);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(185, 58, 11, 0.22);
+}
+
+.owner-page .payment-method-chip:disabled,
+.owner-page .payment-quick-button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.owner-page .payment-cash {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-md, 12px);
+  background: var(--bg, #fbf6ec);
+}
+
+.owner-page .payment-cash label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #2a211b);
+}
+
+.owner-page .payment-cash input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-raised, #ffffff);
+  color: var(--ink, #2a211b);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.owner-page .payment-quick-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.owner-page .payment-quick-button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface-raised, #ffffff);
+  color: var(--ink-soft, #5c5046);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.owner-page .payment-quick-button:hover:not(:disabled) {
+  background: var(--brand-soft, #ffe8d4);
+  border-color: var(--brand, #d9480f);
+  color: var(--brand-ink, #8c2f0a);
+}
+
+.owner-page .payment-change {
+  margin: 12px 0 0;
+  color: var(--green, #2f7d4f);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.owner-page .payment-change b {
+  font-size: 26px;
+  color: var(--green, #2f7d4f);
+}
+
+.owner-page .payment-hint {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #f0b48c;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--brand-soft, #ffe8d4);
+  color: var(--brand-ink, #8c2f0a);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.owner-page .payment-error {
+  margin: 10px 0 0;
+  color: var(--danger, #c92a2a);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.owner-page .payment-confirm-button {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 18px;
+  padding: 12px 20px;
+  border: 1px solid var(--green, #2f7d4f);
+  border-radius: var(--radius-md, 12px);
+  background: var(--green, #2f7d4f);
+  color: #ffffff;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(47, 125, 79, 0.24);
+  transition: background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+}
+
+.owner-page .payment-confirm-button:hover:not(:disabled) {
+  background: #256540;
+  border-color: #256540;
+}
+
+.owner-page .payment-confirm-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.owner-page .payment-method-chip:focus-visible,
+.owner-page .payment-quick-button:focus-visible,
+.owner-page .payment-confirm-button:focus-visible,
+.owner-page .payment-cash input:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .payment-success {
+  padding: 32px 20px;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-raised, #ffffff);
+  text-align: center;
+}
+
+.owner-page .payment-success-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: var(--green-soft, #e6f4ec);
+  color: var(--green, #2f7d4f);
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.owner-page .payment-success h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  color: var(--green, #2f7d4f);
+}
+
+.owner-page .payment-success p {
+  margin: 6px 0;
+  color: var(--ink-soft, #5c5046);
+  font-size: 15px;
+}
+
+.owner-page .payment-success p.payment-success-change {
+  color: var(--brand-ink, #8c2f0a);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.owner-page .payment-success .payment-confirm-button {
+  max-width: 320px;
+  margin: 20px auto 0;
+}
+
 @media (max-width: 600px) {
   .owner-page .order-actions button {
     flex: 1 1 auto;
+  }
+
+  .owner-page .payment-summary p.payment-total {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .owner-page .payment-summary p.payment-total b {
+    font-size: 28px;
+  }
+
+  .owner-page .payment-method-chip {
+    flex: 1 1 100%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .owner-page .order-card,
-  .owner-order-status-tabs button {
+  .owner-order-status-tabs button,
+  .owner-page .payment-method-chip,
+  .owner-page .payment-quick-button,
+  .owner-page .payment-confirm-button {
     transition-duration: 0.01ms !important;
   }
 }

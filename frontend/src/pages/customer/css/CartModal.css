@@ -548,6 +548,18 @@
   overflow-wrap: anywhere;
 }
 
+.cart-payment-note {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--amber-soft);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--amber);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .cart-submit-btn {
   width: 100%;
   min-height: 48px;
@@ -656,4 +668,73 @@
 
 .cart-order-note-input {
   resize: vertical;
+}
+
+/* ---------- 兩頁式結帳：摘要與底部按鈕 ---------- */
+.cart-step-summary {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--surface-warm) 0%, var(--brand-soft) 100%);
+  border: 1px solid var(--line-strong);
+}
+
+.cart-step-summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.cart-step-summary-row + .cart-step-summary-row {
+  margin-top: 8px;
+}
+
+.cart-step-summary-row b {
+  color: var(--ink);
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.cart-step-total {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.cart-step-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.cart-step-actions .cart-submit-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.cart-back-btn {
+  flex-shrink: 0;
+  min-height: 48px;
+  padding: 15px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background-color: var(--surface-warm);
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.cart-back-btn:hover:not(:disabled) {
+  background-color: var(--brand-soft);
+  color: var(--brand-ink);
+}
+
+.cart-back-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

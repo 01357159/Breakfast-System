@@ -1,3 +1,5 @@
+import { drinkBaseName } from '../../data/menuData.js';
+
 export function editFields(item = {}) {
   return {
     name: item.name ?? '', category: item.category ?? 'omelet',
@@ -7,7 +9,65 @@ export function editFields(item = {}) {
     isAvailable: item.isAvailable !== false,
     includes: Array.isArray(item.includes) ? item.includes : [],
     originalPrice: String(item.originalPrice ?? ''),
+    // 深拷貝，避免編輯表單時直接改到菜單資料
+    optionGroups: Array.isArray(item.optionGroups)
+      ? item.optionGroups.map((group) => ({
+          ...group,
+          choices: Array.isArray(group.choices) ? group.choices.map((choice) => ({ ...choice })) : [],
+        }))
+      : [],
   };
+}
+
+function cleanOptionGroups(rawGroups, itemId) {
+  if (!Array.isArray(rawGroups)) return [];
+  return rawGroups.map((group, gi) => {
+    const groupName = String(group?.name ?? '').trim();
+    if (!groupName) throw new Error('選項群組必須有名稱');
+    if (group.type !== 'single' && group.type !== 'multi') {
+      throw new Error(`選項群組 "${groupName}" 的類型必須是單選或複選`);
+    }
+    if (typeof group.required !== 'boolean') {
+      throw new Error(`選項群組 "${groupName}" 的必選設定必須是布林值`);
+    }
+    if (!Array.isArray(group.choices) || group.choices.length === 0) {
+      throw new Error(`選項群組 "${groupName}" 至少需要一個選項`);
+    }
+
+    const seenLabels = new Set();
+    const choices = group.choices.map((choice, ci) => {
+      const label = String(choice?.label ?? '').trim();
+      if (!label) {
+        throw new Error(`選項群組 "${groupName}" 中的選項第 ${ci + 1} 項不可為空白`);
+      }
+      if (seenLabels.has(label)) {
+        throw new Error(`選項群組 "${groupName}" 中的選項不可重複：${label}`);
+      }
+      seenLabels.add(label);
+
+      const rawDelta = choice?.priceDelta;
+      let priceDelta = 0;
+      if (rawDelta !== undefined && rawDelta !== null && !(typeof rawDelta === 'string' && rawDelta.trim() === '')) {
+        if (typeof rawDelta !== 'number' && typeof rawDelta !== 'string') {
+          throw new Error(`選項群組 "${groupName}" 的「${label}」加價必須是非負整數`);
+        }
+        priceDelta = Number(rawDelta);
+      }
+      if (!Number.isSafeInteger(priceDelta) || priceDelta < 0) {
+        throw new Error(`選項群組 "${groupName}" 的「${label}」加價必須是非負整數`);
+      }
+
+      return { id: choice.id || `choice-${itemId}-${gi}-${ci}`, label, priceDelta };
+    });
+
+    return {
+      id: group.id || `opt-group-${itemId}-${gi}`,
+      name: groupName,
+      type: group.type,
+      required: group.required,
+      choices,
+    };
+  });
 }
 
 export function prepareMenu(items, form, id) {
@@ -20,18 +80,25 @@ export function prepareMenu(items, form, id) {
   if (form.price === '' || !Number.isSafeInteger(price) || price < 0) {
     throw new Error('請輸入有效的餐點價格');
   }
+  // 尊重老闆設定：不自動補飲料預設群組；未設定 optionGroups 的品項由 normalizeMenuItems 套用預設。
+  const optionGroups = cleanOptionGroups(form.optionGroups, id);
+
   const entry = {
     available: true, ...old, ...form, id, name, price,
     description: form.description.trim(),
     tags: [...new Set(form.tags.split(/[,，、]/).map(tag => tag.trim()).filter(Boolean))],
+    optionGroups,
   };
   if (entry.category === 'combo') {
     entry.originalPrice = Number(form.originalPrice);
     if (!form.originalPrice || !Number.isSafeInteger(entry.originalPrice) || entry.originalPrice < price) {
       throw new Error('原價不得低於優惠價');
     }
-    const names = new Set(items.filter(item => item.category !== 'combo').map(item => item.name));
-    if (!entry.includes.length || entry.includes.some(part => !names.has(part) || part === name)) {
+    const parts = items.filter(item => item.category !== 'combo');
+    const isKnownPart = (part) => parts.some(item => (
+      item.name === part || drinkBaseName(item.name) === drinkBaseName(part)
+    ));
+    if (!entry.includes.length || entry.includes.some(part => part === name || !isKnownPart(part))) {
       throw new Error('請選擇有效的套餐品項');
     }
   } else {

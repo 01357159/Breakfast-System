@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isPaidOrder } from '../../data/orderTypes';
+import { isPaidOrder, normalizeOrderType, shortOrderId } from '../../data/orderTypes';
 import './css/Order.css';
 
 const ORDER_TABS = [
@@ -10,6 +10,200 @@ const ORDER_TABS = [
   { id: 'cancelled', label: '已取消' },
 ];
 
+const TYPE_FILTERS = [
+  { id: 'all', label: '全部' },
+  { id: 'dine-in', label: '🍽️ 內用' },
+  { id: 'takeout', label: '🥡 外帶' },
+];
+
+const PAYMENT_METHODS = [
+  { id: 'cash', label: '💵 現金' },
+  { id: 'epay', label: '📱 電子支付' },
+  { id: 'card', label: '💳 信用卡' },
+];
+
+// 常見紙鈔面額，僅作為找零捷徑
+const QUICK_BILLS = [100, 500, 1000, 2000];
+
+// 相容新舊欄位：mode（DINE_IN/TAKEOUT）、orderType（dine-in/takeout）與舊底線寫法。
+function orderTypeOf(order) {
+  const raw = order.mode || order.orderType;
+  const normalized = String(raw || '').toLowerCase().replace(/_/g, '-');
+  if (normalized === 'take-out') return 'takeout';
+  return normalizeOrderType(raw);
+}
+
+function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
+  const [method, setMethod] = useState('cash');
+  const [received, setReceived] = useState('');
+  const total = Number(order.totalPrice || 0);
+  const cashValue = received === '' ? (total === 0 ? 0 : NaN) : Number(received);
+  const cashValid = Number.isFinite(cashValue) && cashValue >= total;
+  const change = cashValid ? cashValue - total : 0;
+  const submitting = phase === 'submitting';
+  const canConfirm = !submitting && (method !== 'cash' || cashValid);
+  const methodLabel = PAYMENT_METHODS.find((item) => item.id === method)?.label || method;
+  const quickAmounts = [total, ...QUICK_BILLS.filter((bill) => bill > total)].slice(0, 4);
+
+  if (phase === 'done') {
+    return (
+      <section className="owner-panel payment-page">
+        <div className="payment-success" role="status">
+          <div className="payment-success-icon" aria-hidden="true">✓</div>
+          <h2>收款完成 ✓</h2>
+          <p>付款方式：{methodLabel}</p>
+          {method === 'cash' && (
+            <p className="payment-success-change">找零 NT$ {change}</p>
+          )}
+          <p>總金額 NT$ {total}</p>
+          <button
+            type="button"
+            className="payment-confirm-button"
+            onClick={onBack}
+          >
+            完成，回訂單列表
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="owner-panel payment-page">
+      <div className="owner-panel-heading">
+        <h2>💳 收款結帳</h2>
+        <button type="button" onClick={onBack} disabled={submitting}>
+          ← 返回訂單
+        </button>
+      </div>
+
+      <div className="payment-summary">
+        <div className="payment-summary-heading">
+          <h3>{shortOrderId(order.orderId)}</h3>
+          <span className={`order-type-badge ${orderType}`}>
+            {orderType === 'takeout' ? '外帶' : '內用'}
+          </span>
+          {order.parentOrderId && (
+            <span className="order-parent-badge">
+              外帶子單 · 主單 {shortOrderId(order.parentOrderId)}
+            </span>
+          )}
+        </div>
+
+        {orderType === 'takeout' ? (
+          <p>
+            取餐識別：<b>{order.pickupRef || '未填寫'}</b>
+            {order.pickupNo && (
+              <span className="order-pickup-no">取餐序號 {order.pickupNo}</span>
+            )}
+          </p>
+        ) : (
+          <p>桌號：{order.tableId || order.seat}</p>
+        )}
+
+        <div className="order-items">
+          {order.items.map((item, index) => (
+            <p key={`${order.orderId}-${item.id}-${index}`}>
+              {item.name} × {item.qty}
+              {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
+              {' — '}
+              NT$ {item.subtotal}
+            </p>
+          ))}
+        </div>
+
+        {order.orderNote && (
+          <p className="order-order-note">整筆備註：{order.orderNote}</p>
+        )}
+
+        <p className="payment-total">
+          總金額
+          <b>NT$ {total}</b>
+        </p>
+      </div>
+
+      <div className="payment-methods" role="radiogroup" aria-label="付款方式">
+        <p className="payment-section-label">付款方式</p>
+        <div className="payment-method-chips">
+          {PAYMENT_METHODS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="radio"
+              aria-checked={method === item.id}
+              className={`payment-method-chip${method === item.id ? ' active' : ''}`}
+              disabled={submitting}
+              onClick={() => setMethod(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {method === 'cash' ? (
+        <div className="payment-cash">
+          <label htmlFor="payment-cash-received">實收金額（NT$）</label>
+          <input
+            id="payment-cash-received"
+            type="number"
+            min="0"
+            step="1"
+            inputMode="decimal"
+            value={received}
+            disabled={submitting}
+            placeholder={total > 0 ? `至少 ${total}` : '0'}
+            onChange={(event) => setReceived(event.target.value)}
+          />
+          <div className="payment-quick-amounts">
+            {quickAmounts.map((amount) => (
+              <button
+                key={amount}
+                type="button"
+                className="payment-quick-button"
+                disabled={submitting}
+                onClick={() => setReceived(String(amount))}
+              >
+                {amount === total ? `剛好 NT$ ${amount}` : `NT$ ${amount}`}
+              </button>
+            ))}
+          </div>
+          {Number.isFinite(cashValue) && cashValue < total ? (
+            <p className="payment-error" role="alert">
+              實收金額不足，還差 NT$ {total - cashValue}
+            </p>
+          ) : cashValid ? (
+            <p className="payment-change">
+              找零 NT$ <b>{change}</b>
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <p className="payment-hint">
+          {method === 'epay'
+            ? '請顧客完成掃碼付款後，按「確認收款」。'
+            : '請顧客完成刷卡後，按「確認收款」。'}
+        </p>
+      )}
+
+      {phase === 'error' && (
+        <p className="payment-error" role="alert">
+          收款失敗，請確認連線後再試一次。
+        </p>
+      )}
+
+      <button
+        type="button"
+        className="payment-confirm-button"
+        disabled={!canConfirm}
+        onClick={onConfirm}
+      >
+        {submitting ? '收款中…' : '確認收款'}
+      </button>
+    </section>
+  );
+}
+
 export default function Order({
   orders,
   refreshOrders,
@@ -17,9 +211,52 @@ export default function Order({
   busyOrder,
   updateStatus,
   updatePayment,
+  typeFilter = 'all',
+  setTypeFilter,
 }) {
   // 目前選取的訂單分頁
   const [activeOrderTab, setActiveOrderTab] = useState('pending');
+  const [payingOrderId, setPayingOrderId] = useState(null);
+  // 是否已送出收款：搭配 orders / busyOrder 推導付款頁狀態，不需額外 effect
+  const [submitted, setSubmitted] = useState(false);
+  const [payFailed, setPayFailed] = useState(false);
+  const safeTypeFilter = typeFilter || 'all';
+
+  const payingOrder = payingOrderId
+    ? orders.find((order) => order.orderId === payingOrderId) || null
+    : null;
+
+  let payPhase = 'idle';
+  if (payFailed) payPhase = 'error';
+  else if (submitted && payingOrder) {
+    if (isPaidOrder(payingOrder)) payPhase = 'done';
+    else if (busyOrder === payingOrderId) payPhase = 'submitting';
+    else payPhase = 'error';
+  }
+
+  function openPayment(order) {
+    setSubmitted(false);
+    setPayFailed(false);
+    setPayingOrderId(order.orderId);
+  }
+
+  function closePayment() {
+    setPayingOrderId(null);
+    setSubmitted(false);
+    setPayFailed(false);
+  }
+
+  async function confirmPayment() {
+    if (!payingOrder || payPhase === 'submitting') return;
+    setPayFailed(false);
+    setSubmitted(true);
+    try {
+      await updatePayment(payingOrder.orderId, 'PAID');
+    } catch (error) {
+      console.error('收款失敗：', error);
+      setPayFailed(true);
+    }
+  }
 
   // 「製作中」分頁同時包含 accepted 與 making，避免 making 訂單在後台消失
   const matchesTab = (order, tabId) => (
@@ -28,14 +265,40 @@ export default function Order({
       : order.status === tabId
   );
 
+  // 先依取餐方式篩選，分頁計數與列表都以此為準
+  const typeOrders = safeTypeFilter === 'all'
+    ? orders
+    : orders.filter((order) => orderTypeOf(order) === safeTypeFilter);
+
   // 只顯示目前分頁的訂單，並依下單時間由舊到新排序
-  const filteredOrders = orders
+  const filteredOrders = typeOrders
     .filter((order) => matchesTab(order, activeOrderTab))
-    .reverse()
+    .reverse();
 
   // 計算各分頁的訂單數量
   function getOrderCount(status) {
-    return orders.filter((order) => matchesTab(order, status)).length;
+    return typeOrders.filter((order) => matchesTab(order, status)).length;
+  }
+
+  const activeTabLabel = ORDER_TABS.find((tab) => tab.id === activeOrderTab)?.label || '';
+  const typeLabel = safeTypeFilter === 'takeout' ? '外帶' : safeTypeFilter === 'dine-in' ? '內用' : '';
+  const emptyText = orders.length === 0
+    ? '目前沒有訂單。請先到顧客端送出一筆訂單。'
+    : typeOrders.length === 0
+      ? `目前沒有${typeLabel}訂單。`
+      : `目前沒有${typeLabel ? `${typeLabel}的` : ''}${activeTabLabel}。`;
+
+  if (payingOrder) {
+    return (
+      <PaymentPage
+        key={payingOrder.orderId}
+        order={payingOrder}
+        orderType={orderTypeOf(payingOrder)}
+        phase={payPhase}
+        onBack={closePayment}
+        onConfirm={confirmPayment}
+      />
+    );
   }
 
   return (
@@ -48,121 +311,168 @@ export default function Order({
         </button>
       </div>
 
-      {/* 訂單狀態分頁 */}
-      <nav className="owner-tabs owner-order-status-tabs">
-        {ORDER_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={activeOrderTab === tab.id ? 'active' : ''}
-            onClick={() => setActiveOrderTab(tab.id)}
-          >
-            {tab.label}（{getOrderCount(tab.id)}）
-          </button>
-        ))}
-      </nav>
+      {/* 訂單狀態分頁與取餐方式篩選同一列，窄螢幕換行 */}
+      <div className="owner-order-filter-bar">
+        <nav className="owner-tabs owner-order-status-tabs">
+          {ORDER_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={activeOrderTab === tab.id ? 'active' : ''}
+              onClick={() => setActiveOrderTab(tab.id)}
+            >
+              {tab.label}（{getOrderCount(tab.id)}）
+            </button>
+          ))}
+        </nav>
+
+        <div className="owner-order-filters" role="group" aria-label="依取餐方式篩選">
+          {TYPE_FILTERS.map((filter) => (
+            <button
+              key={filter.id}
+              type="button"
+              className={safeTypeFilter === filter.id ? 'active' : ''}
+              onClick={() => setTypeFilter?.(filter.id)}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* 目前分頁的訂單 */}
       {filteredOrders.length === 0 ? (
-        <p className="empty-message">
-          目前沒有{ORDER_TABS.find(
-            (tab) => tab.id === activeOrderTab
-          )?.label}。
-        </p>
+        <p className="empty-message">{emptyText}</p>
       ) : (
-        filteredOrders.map((order) => (
-          <article className="order-card" key={order.orderId}>
-            <h3>{order.orderId}</h3>
+        filteredOrders.map((order) => {
+          const orderType = orderTypeOf(order);
+          const paid = isPaidOrder(order);
+          return (
+            <article className="order-card" key={order.orderId}>
+              <div className="order-card-heading">
+                <h3>{shortOrderId(order.orderId)}</h3>
+                <span className={`order-type-badge ${orderType}`}>
+                  {orderType === 'takeout' ? '外帶' : '內用'}
+                </span>
+                {order.parentOrderId && (
+                  <span className="order-parent-badge">
+                    外帶子單 · 主單 {shortOrderId(order.parentOrderId)}
+                  </span>
+                )}
+              </div>
 
-            <p>
-              {order.orderType === 'takeout'
-                ? `取餐識別：${order.pickupRef || '未填'}`
-                : `桌號：${order.tableId || order.seat}`}
-            </p>
-            {order.orderType === 'takeout' && order.pickupNo && (
-              <p className="order-pickup-no">取餐序號：{order.pickupNo}</p>
-            )}
-            <p>取餐時間：{order.pickupTime}</p>
-            <p>下單時間：{order.createdAt}</p>
-
-            <div className="order-items">
-              {order.items.map((item, index) => (
-                <p key={`${order.orderId}-${item.id}-${index}`}>
-                  {item.name} × {item.qty}
-                  {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
-                  {' — '}
-                  NT$ {item.subtotal}
+              {orderType === 'takeout' ? (
+                <p>
+                  取餐識別：<b>{order.pickupRef || '未填寫'}</b>
+                  {order.pickupNo && (
+                    <span className="order-pickup-no">取餐序號 {order.pickupNo}</span>
+                  )}
                 </p>
-              ))}
-            </div>
+              ) : (
+                <p>桌號：{order.tableId || order.seat}</p>
+              )}
 
-            {order.orderNote && (
-              <p className="order-order-note">整筆備註：{order.orderNote}</p>
-            )}
+              <div className="order-callout">
+                {orderType === 'takeout' && order.pickupNo
+                  ? `取餐序號 ${order.pickupNo}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`
+                  : `${shortOrderId(order.orderId)}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`}
+              </div>
 
-            <p className="order-total">
-              總金額：NT$ {order.totalPrice}
-            </p>
+              <p>
+                {orderType === 'takeout'
+                  ? `${order.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：約 ${order.pickupTime}`
+                  : `取餐時間：${order.pickupTime}`}
+              </p>
+              <p>下單時間：{order.createdAt}</p>
 
-            <p>
-              狀態：{statusNames[order.status] || order.status}
-            </p>
-            <p>
-              付款狀態：{isPaidOrder(order) ? '已付款' : '未付款'}
-            </p>
+              <div className="order-items">
+                {order.items.map((item, index) => (
+                  <p key={`${order.orderId}-${item.id}-${index}`}>
+                    {item.name} × {item.qty}
+                    {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
+                    {' — '}
+                    NT$ {item.subtotal}
+                  </p>
+                ))}
+              </div>
 
-            <div className="order-actions">
-              <button
-                type="button"
-                disabled={busyOrder === order.orderId}
-                onClick={() =>
-                  updatePayment(order.orderId, isPaidOrder(order) ? 'UNPAID' : 'PAID')
-                }
-              >
-                {isPaidOrder(order) ? '改為未付款' : '標記已付款'}
-              </button>
+              {order.orderNote && (
+                <p className="order-order-note">整筆備註：{order.orderNote}</p>
+              )}
 
-              {order.status === 'pending' && (
-                <>
+              <p className="order-total">
+                總金額：NT$ {order.totalPrice}
+              </p>
+
+              <p>
+                狀態：{statusNames[order.status] || order.status}
+              </p>
+              <p>
+                付款狀態：{paid ? '已付款' : '未付款'}
+              </p>
+
+              <div className="order-actions">
+                {paid ? (
                   <button
                     type="button"
                     disabled={busyOrder === order.orderId}
-                    className="accept-button"
-                    onClick={() =>
-                      updateStatus(order.orderId, 'accepted')
-                    }
+                    onClick={() => updatePayment(order.orderId, 'UNPAID')}
                   >
-                    接受訂單
+                    改為未付款
                   </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="pay-button"
+                    disabled={busyOrder === order.orderId}
+                    onClick={() => openPayment(order)}
+                  >
+                    💳 結帳
+                  </button>
+                )}
 
+                {order.status === 'pending' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busyOrder === order.orderId}
+                      className="accept-button"
+                      onClick={() =>
+                        updateStatus(order.orderId, 'accepted')
+                      }
+                    >
+                      接受訂單
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyOrder === order.orderId}
+                      className="reject-button"
+                      onClick={() =>
+                        updateStatus(order.orderId, 'rejected')
+                      }
+                    >
+                      拒絕訂單
+                    </button>
+                  </>
+                )}
+
+                {(order.status === 'accepted' || order.status === 'making') && (
                   <button
                     type="button"
                     disabled={busyOrder === order.orderId}
-                    className="reject-button"
+                    className="complete-button"
                     onClick={() =>
-                      updateStatus(order.orderId, 'rejected')
+                      updateStatus(order.orderId, 'completed')
                     }
                   >
-                    拒絕訂單
+                    完成訂單
                   </button>
-                </>
-              )}
-
-              {(order.status === 'accepted' || order.status === 'making') && (
-                <button
-                  type="button"
-                  disabled={busyOrder === order.orderId}
-                  className="complete-button"
-                  onClick={() =>
-                    updateStatus(order.orderId, 'completed')
-                  }
-                >
-                  完成訂單
-                </button>
-              )}
-            </div>
-          </article>
-        ))
+                )}
+              </div>
+            </article>
+          );
+        })
       )}
     </section>
   );

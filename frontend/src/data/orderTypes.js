@@ -87,3 +87,16 @@ export function orderTableIdOf(order) {
   if (order.mode) return order.tableId || null;
   return normalizeOrderType(order.orderType) === ORDER_TYPE.TAKEOUT ? null : (order.seat || null);
 }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// 訂單卡片與彈窗只顯示短單號，完整 id 仍留給 key 與 API。
+export function shortOrderId(id) {
+  const raw = String(id ?? '').trim();
+  if (!raw) return '';
+  if (UUID_PATTERN.test(raw)) {
+    return `#${raw.replace(/-/g, '').slice(-6).toUpperCase()}`;
+  }
+  const stripped = raw.replace(/^#/, '');
+  return stripped ? `#${stripped.slice(-6)}` : '';
+}

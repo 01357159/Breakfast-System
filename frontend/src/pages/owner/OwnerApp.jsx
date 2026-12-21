@@ -1,7 +1,7 @@
 import {
   getMenu,
   saveMenu,
-  MENU_CATEGORIES, COMBO_CATEGORY, mergeCombos,
+  MENU_CATEGORIES, COMBO_CATEGORY, prepareMenuItems,
 } from '../../data/menuData';
 
 import {
@@ -17,7 +17,6 @@ import { useAuth } from '../../auth/authContext';
 import AuthControls from '../../auth/AuthControls';
 import ReviewBoard from '../../reviews/ReviewBoard';
 import { ownerOrders, setOrderStatus, setPaymentStatus, readLocalOrders } from '../../data/orderService';
-import { orderTypeLabel } from '../../data/orderTypes';
 import { supabase } from '../../lib/supabase';
 import { DEMO_OWNER_SESSION_KEY, isDemoOwnerCredentials } from './demoAuth';
 
@@ -109,7 +108,7 @@ function OwnerDashboard({ onLogout }) {
   const [orders, setOrders] = useState(() => supabase ? [] : readLocalOrders());
   const [orderError, setOrderError] = useState('');
   const [busyOrder, setBusyOrder] = useState(null);
-  const [menuItems, setMenuItems] = useState(() => mergeCombos(getMenu()));
+  const [menuItems, setMenuItems] = useState(() => prepareMenuItems(getMenu()));
   const [form, setForm] = useState(editFields);
   const [editingId, setEditingId] = useState(null);
   const [menuMessage, setMenuMessage] = useState('');
@@ -126,8 +125,6 @@ function OwnerDashboard({ onLogout }) {
     (total, order) => total + Number(order.totalPrice || 0), 0
   );
   const completedCount = completedOrders.length;
-  // 依目前選擇的取餐方式篩選要顯示的訂單
-  const visibleOrders = visibleOrdersFilter(orders, typeFilter);
 
   useEffect(() => {
     let alive = true;
@@ -140,9 +137,9 @@ function OwnerDashboard({ onLogout }) {
         if (remoteMenu.length === 0) {
           const localMenu = getMenu();
           await saveRemoteMenu(localMenu);
-          if (alive) { setMenuItems(mergeCombos(localMenu)); }
+          if (alive) { setMenuItems(prepareMenuItems(localMenu)); }
         } else {
-          setMenuItems(mergeCombos(remoteMenu));
+          setMenuItems(prepareMenuItems(remoteMenu));
         }
       } catch (error) {
         console.error('載入 Supabase 菜單失敗：', error);
@@ -314,108 +311,11 @@ function OwnerDashboard({ onLogout }) {
       )}
       {activeTab === 'chart' && <Dashboard todayRevenue={todayRevenue} completedCount={completedCount} />}
       {activeTab === 'orders' && (
-        <>
-          <section className="owner-panel">
-            <div className="owner-panel-heading">
-              <h2>顧客訂單</h2>
-              <button onClick={refreshOrders}>重新讀取</button>
-            </div>
-            <div className="owner-order-filters" role="group" aria-label="依取餐方式篩選">
-              {
-                [
-                  { id: 'all', label: '全部' },
-                  { id: 'dine-in', label: '🍽️ 內用' },
-                  { id: 'takeout', label: '🥡 外帶' },
-                ].map(filter => (
-                  <button key={filter.id} type="button"
-                    className={typeFilter === filter.id ? 'active' : ''}
-                    onClick={() => setTypeFilter(filter.id)}>{filter.label}</button>
-                ))
-              }
-            </div>
-            {orders.length === 0 ? (
-              <p className="empty-message">目前沒有訂單。請先到顧客端送出一筆訂單。</p>
-            ) : visibleOrders.length === 0 ? (
-              <p className="empty-message">
-                目前沒有{typeFilter === 'takeout' ? '外帶' : '內用'}訂單。
-              </p>
-            ) : (visibleOrders.map((order) => (
-              <article className="order-card" key={order.orderId}>
-                <div className="order-card-heading">
-                  <h3>{order.orderId}</h3>
-                  <span className={`order-type-badge ${normalizeOrderType(order.orderType)}`}>
-                    {orderTypeLabel(order.orderType)}
-                  </span>
-                  {order.parentOrderId && (
-                    <span className="order-parent-badge">外帶子單 · 主單 #{order.parentOrderId}</span>
-                  )}
-                </div>
-                {normalizeOrderType(order.orderType) === 'takeout' ? (
-                  <p>取餐識別：<b>{order.pickupRef || '未填寫'}</b>
-                    {order.pickupNo && <span className="order-pickup-no">取餐序號 {order.pickupNo}</span>}
-                  </p>
-                ) : (
-                  <p>桌號：{order.tableId || order.seat}</p>
-                )}
-                <div className="order-callout">
-                  {normalizeOrderType(order.orderType) === 'takeout' && order.pickupNo
-                    ? `取餐序號 ${order.pickupNo}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`
-                    : `#${order.orderId}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`}
-                </div>
-                {normalizeOrderType(order.orderType) === 'takeout' && (
-                  <p>
-                    {order.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：約 {order.pickupTime}
-                  </p>
-                )}
-                <p>下單時間：{order.createdAt}</p>
-                <div className="order-items">
-                  {order.items.map((item, index) => (
-                    <p key={`${order.orderId}-${item.id}-${index}`}>
-                      {item.name} × {item.qty}
-                      {' — '}
-                      NT$ {item.subtotal}
-                    </p>
-                  ))}
-                </div>
-                <p className="order-total">總金額：NT$ {order.totalPrice}</p>
-                <p>狀態：{statusNames[order.status] || order.status}</p>
-                <div className="order-actions">
-                  {order.status === 'pending' && (
-                    <>
-                      <button disabled={busyOrder === order.orderId}
-                        className="accept-button" onClick={() => updateStatus(order.orderId, 'accepted')}>
-                        接受訂單
-                      </button>
-                      <button disabled={busyOrder === order.orderId}
-                        className="reject-button" onClick={() =>
-                          updateStatus(order.orderId, 'rejected')
-                        }>婉拒訂單</button>
-                    </>
-                  )}
-                  {(order.status === 'accepted' || order.status === 'making') && (
-                    <button disabled={busyOrder === order.orderId}
-                      className="complete-button" onClick={() => updateStatus(order.orderId, 'completed')}>
-                      完成訂單
-                    </button>
-                  )}
-                </div>
-              </article>
-            )))}
-          </section>
-          <Order orders={orders} refreshOrders={refreshOrders}
-            statusNames={statusNames} busyOrder={busyOrder}
-            updateStatus={updateStatus} updatePayment={updatePayment} />
-        </>
+        <Order orders={orders} refreshOrders={refreshOrders}
+          statusNames={statusNames} busyOrder={busyOrder}
+          updateStatus={updateStatus} updatePayment={updatePayment}
+          typeFilter={typeFilter} setTypeFilter={setTypeFilter} />
       )}
     </main>
   );
-}
-function visibleOrdersFilter(orders, typeFilter) {
-  if (typeFilter === 'all') return orders;
-  return orders.filter(order => normalizeOrderType(order.orderType) === typeFilter);
-}
-function normalizeOrderType(orderType) {
-  if (orderType === 'dine-in' || orderType === 'dine_in') return 'dine-in';
-  if (orderType === 'takeout' || orderType === 'take_out') return 'takeout';
-  return orderType;
 }

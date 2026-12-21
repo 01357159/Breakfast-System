@@ -1,5 +1,8 @@
 .customer-reviews {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 20px;
   color: var(--ink);
   background-color: var(--bg);
@@ -150,6 +153,33 @@
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.review-auth button.auth-signin-btn {
+  background: var(--surface-raised);
+  color: var(--ink-soft);
+  border-color: var(--line-strong);
+}
+
+.review-auth button.auth-signin-btn:hover:not(:disabled) {
+  background: var(--surface-warm);
+  color: var(--ink);
+}
+
+.review-auth button.auth-signup-btn {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.review-auth button.auth-signup-btn:hover:not(:disabled) {
+  background: var(--brand-strong);
+}
+
+.review-auth .auth-signup-hint {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
 }
 
 .review-auth p {
@@ -596,7 +626,80 @@
 }
 
 /* ==========================================================
-   桌機：寬卡片版評價頁排版
+   平板／桌機：寬卡片版評價頁兩欄排版（768 起生效）
+   ========================================================== */
+@media screen and (min-width: 768px) {
+  .customer-reviews {
+    padding: 20px 24px;
+  }
+
+  .review-navigation {
+    margin-bottom: 24px;
+  }
+
+  .review-summary {
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .review-board button,
+  .review-auth button {
+    min-height: 44px;
+  }
+
+  .review-board button.review-like-btn {
+    min-height: 36px;
+  }
+
+  /* 顧客端兩欄自適應：左欄摘要＋撰寫，右欄評論卡片 grid */
+  .review-layout {
+    display: grid;
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .review-side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .review-side .review-summary {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin: 0;
+  }
+
+  .review-side .review-compose {
+    margin: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .review-main {
+    min-width: 0;
+  }
+
+  .review-main .review-controls {
+    margin-top: 0;
+  }
+
+  .review-main .review-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+
+  .review-main .review-card {
+    margin-bottom: 0;
+  }
+}
+
+/* ==========================================================
+   桌機：寬卡片版評價頁字級與間距放大
    ========================================================== */
 @media screen and (min-width: 1024px) {
   .customer-reviews {
@@ -665,12 +768,17 @@
     padding: 36px 20px;
   }
 
-  .review-board button,
-  .review-auth button {
-    min-height: 44px;
+  .review-layout {
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    gap: 28px;
   }
 
-  .review-board button.review-like-btn {
-    min-height: 36px;
+  .review-side {
+    gap: 20px;
+  }
+
+  .review-main .review-list {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
   }
 }

@@ -2,7 +2,13 @@
 import { useState } from 'react';
 import { compressImage } from '../../utils/imageUtils';
 import './css/Menu.css';
-import { isComboAvailable } from '../../data/menuData';
+import { isComboAvailable, drinkBaseName } from '../../data/menuData';
+
+let optionUid = 0;
+function nextOptionId(prefix) {
+  optionUid += 1;
+  return `${prefix}-${Date.now().toString(36)}-${optionUid}`;
+}
 
 export default function Menu({
   menuItems,
@@ -47,6 +53,54 @@ export default function Menu({
   function handleRemoveImage() {
     updateForm('image', '');
     setImageError('');
+  }
+
+  const optionGroups = Array.isArray(form.optionGroups) ? form.optionGroups : [];
+  function setOptionGroups(next) {
+    updateForm('optionGroups', next);
+  }
+  function addOptionGroup() {
+    setOptionGroups([...optionGroups, {
+      id: nextOptionId('opt-group'),
+      name: '新選項群組',
+      type: 'single',
+      required: false,
+      choices: [{ id: nextOptionId('choice'), label: '選項 1', priceDelta: 0 }],
+    }]);
+  }
+  function removeOptionGroup(groupIndex) {
+    setOptionGroups(optionGroups.filter((_, index) => index !== groupIndex));
+  }
+  function updateOptionGroup(groupIndex, patch) {
+    setOptionGroups(optionGroups.map((group, index) => (
+      index === groupIndex ? { ...group, ...patch } : group
+    )));
+  }
+  function addOptionChoice(groupIndex) {
+    setOptionGroups(optionGroups.map((group, index) => (
+      index === groupIndex
+        ? { ...group, choices: [...(group.choices || []), { id: nextOptionId('choice'), label: '', priceDelta: 0 }] }
+        : group
+    )));
+  }
+  function removeOptionChoice(groupIndex, choiceIndex) {
+    setOptionGroups(optionGroups.map((group, index) => (
+      index === groupIndex
+        ? { ...group, choices: (group.choices || []).filter((_, ci) => ci !== choiceIndex) }
+        : group
+    )));
+  }
+  function updateOptionChoice(groupIndex, choiceIndex, patch) {
+    setOptionGroups(optionGroups.map((group, index) => (
+      index === groupIndex
+        ? {
+            ...group,
+            choices: (group.choices || []).map((choice, ci) => (
+              ci === choiceIndex ? { ...choice, ...patch } : choice
+            )),
+          }
+        : group
+    )));
   }
 
   return (
@@ -129,12 +183,98 @@ export default function Menu({
                   <input type="checkbox" checked={form.includes.includes(name)}
                     onChange={event => updateForm('includes', event.target.checked
                       ? [...form.includes, name] : form.includes.filter(part => part !== name))} />
-                  {name}{!parts.some(part => part.name === name) && '（已移除）'}
+                  {name}{!parts.some(part => part.name === name || drinkBaseName(part.name) === drinkBaseName(name)) && '（已移除）'}
                 </label>
               ))}
             </div>
           </fieldset>
         </>}
+
+        <fieldset className="option-groups-field">
+          <legend>客製化選項</legend>
+          <div className="option-groups-head">
+            <p className="option-groups-hint">顧客點餐時可選的選項群組；食物未設定時會套用預設加料／不要。</p>
+            <button type="button" onClick={addOptionGroup}>＋ 新增選項群組</button>
+          </div>
+          {optionGroups.length === 0 ? (
+            <p className="option-groups-empty">尚未設定客製化選項。</p>
+          ) : optionGroups.map((group, groupIndex) => (
+            <div className="option-group-card" key={group.id || groupIndex}>
+              <div className="option-group-row">
+                <label>
+                  群組名稱
+                  <input
+                    value={group.name ?? ''}
+                    onChange={(e) => updateOptionGroup(groupIndex, { name: e.target.value })}
+                    placeholder="例如：容量"
+                  />
+                </label>
+                <label>
+                  選擇方式
+                  <select
+                    value={group.type === 'multi' ? 'multi' : 'single'}
+                    onChange={(e) => updateOptionGroup(groupIndex, { type: e.target.value })}
+                  >
+                    <option value="single">單選</option>
+                    <option value="multi">多選</option>
+                  </select>
+                </label>
+                <label className="option-group-required">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(group.required)}
+                    onChange={(e) => updateOptionGroup(groupIndex, { required: e.target.checked })}
+                  />
+                  必選
+                </label>
+                <button
+                  type="button"
+                  className="option-delete-btn"
+                  onClick={() => removeOptionGroup(groupIndex)}
+                  aria-label={`刪除群組 ${group.name || groupIndex + 1}`}
+                >
+                  刪除群組
+                </button>
+              </div>
+              <div className="option-choice-list">
+                {(group.choices || []).map((choice, choiceIndex) => (
+                  <div className="option-choice-row" key={choice.id || choiceIndex}>
+                    <label>
+                      選項名稱
+                      <input
+                        value={choice.label ?? ''}
+                        onChange={(e) => updateOptionChoice(groupIndex, choiceIndex, { label: e.target.value })}
+                        placeholder="例如：大"
+                      />
+                    </label>
+                    <label>
+                      加價（元）
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={choice.priceDelta ?? ''}
+                        onChange={(e) => updateOptionChoice(groupIndex, choiceIndex, { priceDelta: e.target.value })}
+                        placeholder="0"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="option-delete-btn"
+                      onClick={() => removeOptionChoice(groupIndex, choiceIndex)}
+                      aria-label={`刪除選項 ${choice.label || choiceIndex + 1}`}
+                    >
+                      刪除
+                    </button>
+                  </div>
+                ))}
+                <div className="option-group-actions">
+                  <button type="button" onClick={() => addOptionChoice(groupIndex)}>＋ 新增選項</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </fieldset>
 
         <div className="menu-image-field">
           <span className="menu-image-label">餐點圖片</span>

@@ -1,150 +1,149 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TABLE_IDS, DINE_IN_PATH, TAKEOUT_PATH } from '../../data/tables';
+import QRCode from 'qrcode';
+import { DINE_IN_PATH } from '../../data/tables';
 import './css/OwnerApp.css';
 import './css/QrCodes.css';
 
-// Vite bundles every PNG in assets/qr_codes and returns { path: url }.
-// File names: A00.png ... A12.png (table "A-00" -> "A00") and takeout.png.
-const qrImageModules = import.meta.glob('../../assets/qr_codes/*.png', {
-  eager: true,
-  import: 'default',
-});
+const PRODUCTION_ORIGIN = 'https://breakfast-system-red.vercel.app';
 
-const QR_IMAGES = Object.fromEntries(
-  Object.entries(qrImageModules).map(([path, url]) => [
-    path.split('/').pop().replace(/\.png$/i, ''),
-    url,
-  ]),
-);
+const getOrigin = () => {
+  if (typeof window === 'undefined') return PRODUCTION_ORIGIN;
+  const { hostname, origin } = window.location;
+  return hostname === 'localhost' || hostname === '127.0.0.1' ? PRODUCTION_ORIGIN : origin;
+};
 
-const tableImageKey = (tableId) => String(tableId).replace(/-/g, '');
-const TAKEOUT_IMAGE_KEY = 'takeout';
+const qrOptions = { width: 1000, margin: 2, errorCorrectionLevel: 'M' };
 
-// Counter: lists dine-in table codes and the takeout code, copy short links or print the stored QR image.
+// Owner tool: type a table id, generate one live QR code, preview / copy / print / download.
 export default function QrCodes() {
-  const [copied, setCopied] = useState('');
-  const [printTarget, setPrintTarget] = useState(null); // { src, label }
-  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  const [tableId, setTableId] = useState('');
+  const [generated, setGenerated] = useState(null); // { label, url, src }
+  const [copied, setCopied] = useState(false);
+  const [printJob, setPrintJob] = useState(null); // { src, label }
+  const [busy, setBusy] = useState(false);
+  const origin = getOrigin();
 
-  const copy = async (path) => {
-    const url = `${origin}${path}`;
+  const generate = async (rawId) => {
+    const id = String(rawId ?? '').trim();
+    if (!id || busy) return;
+    const url = `${origin}${DINE_IN_PATH(id)}`;
+    setBusy(true);
     try {
-      await navigator.clipboard.writeText(url);
-      setCopied(path);
-      setTimeout(() => setCopied(''), 1500);
-    } catch {
-      window.prompt('請手動複製這個網址', url);
+      const src = await QRCode.toDataURL(url, qrOptions);
+      setGenerated({ label: id, url, src });
+    } finally {
+      setBusy(false);
     }
   };
 
-  const printImage = (imageKey, label) => {
-    const src = QR_IMAGES[imageKey];
-    if (!src) return;
-    setPrintTarget({ src, label });
+  const copy = async () => {
+    if (!generated) return;
+    try {
+      await navigator.clipboard.writeText(generated.url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      window.prompt('請手動複製這個網址', generated.url);
+    }
   };
 
-  // Print only the stored QR image: wait for it to decode, hide the app while printing, clean up afterwards.
+  const download = () => {
+    if (!generated) return;
+    const a = document.createElement('a');
+    a.href = generated.src;
+    a.download = `qr-${generated.label.replace(/\s+/g, '-')}.png`;
+    a.click();
+  };
+
+  const printSingle = () => {
+    if (!generated) return;
+    setPrintJob({ src: generated.src, label: generated.label });
+  };
+
+  // Print only the portal sheet: wait for the image to decode, hide the app while printing, clean up afterwards.
   useEffect(() => {
-    if (!printTarget) return undefined;
+    if (!printJob) return undefined;
     let cancelled = false;
     document.body.classList.add('qr-printing');
     const finish = () => {
       document.body.classList.remove('qr-printing');
-      setPrintTarget(null);
+      setPrintJob(null);
     };
     window.addEventListener('afterprint', finish, { once: true });
 
     const probe = new Image();
-    probe.src = printTarget.src;
-    (probe.decode ? probe.decode() : Promise.resolve())
-      .catch(() => {})
-      .then(() => {
-        if (cancelled) return;
-        requestAnimationFrame(() => {
-          if (!cancelled) window.print();
-        });
+    probe.src = printJob.src;
+    (probe.decode ? probe.decode() : Promise.resolve()).catch(() => {}).then(() => {
+      if (cancelled) return;
+      requestAnimationFrame(() => {
+        if (!cancelled) window.print();
       });
+    });
 
     return () => {
       cancelled = true;
       window.removeEventListener('afterprint', finish);
       document.body.classList.remove('qr-printing');
     };
-  }, [printTarget]);
-
-  const takeoutHasImage = Boolean(QR_IMAGES[TAKEOUT_IMAGE_KEY]);
+  }, [printJob]);
 
   return (
     <section className="owner-panel qr-panel">
       <div className="owner-panel-heading">
-        <h2>QR Code 連結</h2>
+        <h2>QR Code 產生器</h2>
       </div>
 
       <div className="qr-block">
-        <h3>🥡 外帶碼（全店共用）</h3>
-        <p>張貼於門口、櫃檯或外帶窗口。顧客掃碼後直接進入外帶流程，不會看到桌號欄位。</p>
-        <div className="qr-link-row">
-          <code>{origin}{TAKEOUT_PATH}</code>
-          <button type="button" onClick={() => copy(TAKEOUT_PATH)}>
-            {copied === TAKEOUT_PATH ? '已複製' : '複製'}
-          </button>
-          <button
-            type="button"
-            className="qr-print-btn"
-            disabled={!takeoutHasImage}
-            title={takeoutHasImage ? '列印外帶 QR Code' : '找不到 takeout.png'}
-            onClick={() => printImage(TAKEOUT_IMAGE_KEY, '外帶碼')}
-          >
-            列印
-          </button>
-        </div>
+        <h3>輸入桌號，即時產生</h3>
+        <p>輸入桌號（例如 A-13），產生後的 QR Code 可預覽、複製連結、列印或下載 PNG。</p>
+        <form
+          className="qr-generate-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            generate(tableId);
+          }}
+        >
+          <input
+            type="text"
+            value={tableId}
+            onChange={(event) => setTableId(event.target.value)}
+            placeholder="A-13"
+            aria-label="桌號"
+          />
+          <button type="submit" disabled={busy || !tableId.trim()}>產生 QR Code</button>
+        </form>
       </div>
 
-      <div className="qr-block">
-        <h3>🍽️ 桌邊碼（每桌一碼）</h3>
-        <p>張貼於桌邊。掃碼後會鎖定該桌桌號，顧客無法自行更改。</p>
-        <div className="qr-table-grid">
-          {TABLE_IDS.map((tableId) => {
-            const path = DINE_IN_PATH(tableId);
-            const imageKey = tableImageKey(tableId);
-            const hasImage = Boolean(QR_IMAGES[imageKey]);
-            return (
-              <div className="qr-table-card" key={tableId}>
-                <strong>{tableId}</strong>
-                <code>{origin}{path}</code>
-                <div className="qr-table-actions">
-                  <button
-                    type="button"
-                    className="qr-copy-btn"
-                    onClick={() => copy(path)}
-                  >
-                    {copied === path ? '已複製' : '複製'}
-                  </button>
-                  <button
-                    type="button"
-                    className="qr-print-btn"
-                    disabled={!hasImage}
-                    title={hasImage ? `列印 ${tableId} QR Code` : `找不到 ${imageKey}.png`}
-                    onClick={() => printImage(imageKey, tableId)}
-                  >
-                    列印
-                  </button>
-                </div>
+      {generated && (
+        <div className="qr-block qr-result">
+          <h3>{generated.label}</h3>
+          <div className="qr-result-body">
+            <img className="qr-image qr-preview" src={generated.src} alt={`${generated.label} QR Code`} width="200" height="200" />
+            <div className="qr-result-controls">
+              <div className="qr-link-row">
+                <code>{generated.url}</code>
+                <button type="button" onClick={copy}>{copied ? '已複製' : '複製連結'}</button>
               </div>
-            );
-          })}
+              <div className="qr-result-actions">
+                <button type="button" onClick={printSingle}>列印 QR Code</button>
+                <button type="button" onClick={download}>下載 PNG</button>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       <p className="qr-note">
-        將上面的網址貼到任何 QR Code 產生器即可印出。日後若要更換導向，只需修改短網址
-        <code>/t/桌號</code> 與 <code>/takeout</code> 的轉址設定。
+        列印只會輸出 QR Code 圖片與桌號標籤，不會印出網址；需要連結時請按「複製連結」。QR Code 固定導向正式網域，本機預覽也可掃描。
       </p>
 
-      {printTarget && createPortal(
-        <div className="qr-print-sheet">
-          <img src={printTarget.src} alt={`${printTarget.label} QR Code`} />
+      {printJob && createPortal(
+        <div className="qr-print-sheet qr-print-sheet--single">
+          <figure className="qr-print-item">
+            <img src={printJob.src} alt={`${printJob.label} QR Code`} />
+            <figcaption>{printJob.label}</figcaption>
+          </figure>
         </div>,
         document.body,
       )}
