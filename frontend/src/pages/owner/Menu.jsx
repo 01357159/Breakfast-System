@@ -193,7 +193,7 @@ export default function Menu({
         <fieldset className="option-groups-field">
           <legend>客製化選項</legend>
           <div className="option-groups-head">
-            <p className="option-groups-hint">顧客點餐時可選的選項群組；食物未設定時會套用預設加料／不要。</p>
+            <p className="option-groups-hint">顧客點餐時可選的選項群組；食物未設定時會套用預設加料選項；不要的食材可在顧客端備註框填寫。</p>
             <button type="button" onClick={addOptionGroup}>＋ 新增選項群組</button>
           </div>
           {optionGroups.length === 0 ? (

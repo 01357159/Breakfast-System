@@ -205,6 +205,33 @@
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
+/* 桌機 ≥900px 時狀態分頁與取餐方式篩選維持同一列，縮小內距與字級避免換行或溢出 */
+@media (min-width: 900px) {
+  .owner-page .owner-order-filter-bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .owner-page .owner-order-filter-bar .owner-order-status-tabs {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .owner-page .owner-order-filter-bar .owner-order-filters {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .owner-page .owner-order-filter-bar .owner-order-status-tabs button,
+  .owner-page .owner-order-filter-bar .owner-order-filters button {
+    padding: 8px 12px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
+
 /* 訂單分頁中的空白提示 */
 .owner-order-filter-bar + .empty-message {
   margin: 0;
