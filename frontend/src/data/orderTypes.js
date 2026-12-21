@@ -100,3 +100,9 @@ export function shortOrderId(id) {
   const stripped = raw.replace(/^#/, '');
   return stripped ? `#${stripped.slice(-6)}` : '';
 }
+
+// 後端每日序號優先（#1、#2…），舊資料或尚未回傳 dailyNo 時退回短 id。
+export function formatOrderNo(order) {
+  if (order?.dailyNo != null) return `#${order.dailyNo}`;
+  return shortOrderId(order?.orderId);
+}

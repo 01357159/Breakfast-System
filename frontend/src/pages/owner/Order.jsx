@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { isPaidOrder, normalizeOrderType, shortOrderId } from '../../data/orderTypes';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { formatOrderNo, isPaidOrder, normalizeOrderType, shortOrderId } from '../../data/orderTypes';
 import './css/Order.css';
 
 const ORDER_TABS = [
@@ -79,7 +80,7 @@ function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
 
       <div className="payment-summary">
         <div className="payment-summary-heading">
-          <h3>{shortOrderId(order.orderId)}</h3>
+          <h3>{formatOrderNo(order)}</h3>
           <span className={`order-type-badge ${orderType}`}>
             {orderType === 'takeout' ? '外帶' : '內用'}
           </span>
@@ -220,6 +221,8 @@ export default function Order({
   // 是否已送出收款：搭配 orders / busyOrder 推導付款頁狀態，不需額外 effect
   const [submitted, setSubmitted] = useState(false);
   const [payFailed, setPayFailed] = useState(false);
+  const [printOrder, setPrintOrder] = useState(null);
+  const printingRef = useRef(false);
   const safeTypeFilter = typeFilter || 'all';
 
   const payingOrder = payingOrderId
@@ -244,6 +247,30 @@ export default function Order({
     setPayingOrderId(null);
     setSubmitted(false);
     setPayFailed(false);
+  }
+
+  // 列印廚房出單：先讓 portal 內容上版面，再呼叫瀏覽器列印；afterprint 後清掉狀態。
+  useEffect(() => {
+    if (!printOrder) return undefined;
+    document.body.classList.add('order-printing');
+    const finish = () => {
+      document.body.classList.remove('order-printing');
+      printingRef.current = false;
+      setPrintOrder(null);
+    };
+    window.addEventListener('afterprint', finish);
+    const frame = requestAnimationFrame(() => window.print());
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('afterprint', finish);
+      document.body.classList.remove('order-printing');
+    };
+  }, [printOrder]);
+
+  function handlePrint(order) {
+    if (printingRef.current) return;
+    printingRef.current = true;
+    setPrintOrder(order);
   }
 
   async function confirmPayment() {
@@ -350,7 +377,7 @@ export default function Order({
           return (
             <article className="order-card" key={order.orderId}>
               <div className="order-card-heading">
-                <h3>{shortOrderId(order.orderId)}</h3>
+                <h3>{formatOrderNo(order)}</h3>
                 <span className={`order-type-badge ${orderType}`}>
                   {orderType === 'takeout' ? '外帶' : '內用'}
                 </span>
@@ -375,7 +402,7 @@ export default function Order({
               <div className="order-callout">
                 {orderType === 'takeout' && order.pickupNo
                   ? `取餐序號 ${order.pickupNo}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`
-                  : `${shortOrderId(order.orderId)}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`}
+                  : `${formatOrderNo(order)}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`}
               </div>
 
               <p>
@@ -412,6 +439,15 @@ export default function Order({
               </p>
 
               <div className="order-actions">
+                <button
+                  type="button"
+                  className="print-button"
+                  disabled={printOrder != null}
+                  onClick={() => handlePrint(order)}
+                >
+                  🖨️ 列印單
+                </button>
+
                 {paid ? (
                   <button
                     type="button"
@@ -473,6 +509,52 @@ export default function Order({
             </article>
           );
         })
+      )}
+
+      {printOrder && createPortal(
+        <div className="order-print-sheet">
+          <div className="order-print-head">
+            <span className="order-print-no">{formatOrderNo(printOrder)}</span>
+            <span className="order-print-type">
+              {orderTypeOf(printOrder) === 'takeout' ? '外帶' : '內用'}
+            </span>
+          </div>
+          <div className="order-print-meta">
+            {orderTypeOf(printOrder) === 'takeout' ? (
+              <>
+                <p>取餐識別：<b>{printOrder.pickupRef || '未填寫'}</b></p>
+                {printOrder.pickupNo && <p>取餐序號：<b>{printOrder.pickupNo}</b></p>}
+                <p>
+                  {printOrder.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：
+                  {printOrder.pickupTime}
+                </p>
+              </>
+            ) : (
+              <>
+                <p>桌號：<b>{printOrder.tableId || printOrder.seat}</b></p>
+                <p>取餐時間：{printOrder.pickupTime}</p>
+              </>
+            )}
+            <p>下單時間：{printOrder.createdAt}</p>
+            <p>付款狀態：{isPaidOrder(printOrder) ? '已付款' : '未付款'}</p>
+          </div>
+          <ul className="order-print-items">
+            {printOrder.items.map((item, index) => (
+              <li key={`print-${printOrder.orderId}-${item.id}-${index}`} className="order-print-item">
+                <span className="order-print-item-name">
+                  {item.name} × {item.qty}
+                  {item.note && <span className="order-print-item-note">（備註：{item.note}）</span>}
+                </span>
+                <span className="order-print-item-subtotal">NT$ {item.subtotal}</span>
+              </li>
+            ))}
+          </ul>
+          {printOrder.orderNote && (
+            <p className="order-print-note">整筆備註：{printOrder.orderNote}</p>
+          )}
+          <p className="order-print-total">總金額 NT$ {printOrder.totalPrice}</p>
+        </div>,
+        document.body,
       )}
     </section>
   );

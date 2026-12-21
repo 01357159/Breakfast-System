@@ -3,7 +3,7 @@ import { useAuth } from '../auth/authContext';
 import AuthControls from '../auth/AuthControls';
 import { rpc } from '../lib/supabase';
 import { claimReceiptOrders } from '../data/orderService';
-import { shortOrderId } from '../data/orderTypes';
+import { formatOrderNo } from '../data/orderTypes';
 import ReviewForm from './ReviewForm';
 import { getReviewComposerState } from './reviewComposerState';
 import { useLikes } from '../utils/useLikes';
@@ -147,7 +147,7 @@ export default function ReviewBoard({ owner = false }) {
       <p className="review-hint">每筆已完成訂單可留下一則評論。認領前請保留點餐時使用的瀏覽器資料。</p>
       {composerOpen && available.length > 1 && <label>選擇已完成訂單<select value={selectedOrder} disabled={!!editing} onChange={e => setSelectedOrder(e.target.value)}>
         <option value="">請選擇一筆訂單</option>
-        {available.map(o => <option value={o.orderId} key={o.orderId}>{o.createdDate} · {shortOrderId(o.orderId)}</option>)}
+        {available.map(o => <option value={o.orderId} key={o.orderId}>{o.createdDate} · {formatOrderNo(o)}</option>)}
       </select></label>}
       {composerOpen && selectedOrder && !editing && <ReviewForm key={selectedOrder} onSave={form => save(selectedOrder,form)} onCancel={closeComposer} />}
     </>}

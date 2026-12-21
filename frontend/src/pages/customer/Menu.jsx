@@ -9,7 +9,7 @@ import { buildCustomerQuery } from '../../data/customerNav';
 import CartModal from './CartModal';
 import { placeOrder, cancelGuestOrder, getActiveOrderCount, getQueueAhead, statusLabel, createOrderId } from '../../data/orderService';
 import { fetchPickupSchedule, findNextAvailableSlot } from '../../data/pickupService';
-import { ORDER_TYPE, ORDER_MODE, TAKEOUT_SEAT, normalizeOrderType, normalizeMode, orderTypeLabel, isPaidOrder, shortOrderId } from '../../data/orderTypes';
+import { ORDER_TYPE, ORDER_MODE, TAKEOUT_SEAT, normalizeOrderType, normalizeMode, orderTypeLabel, isPaidOrder, shortOrderId, formatOrderNo } from '../../data/orderTypes';
 import { supabase, rpc } from '../../lib/supabase';
 import { useAuth } from '../../auth/authContext';
 import { useCustomerOrders } from './customerOrderContext';
@@ -736,7 +736,7 @@ export default function Menu() {
 
   const handleCancelOrder = async (order) => {
     if (orderActionBusy) return;
-    if (!window.confirm(`確定要取消訂單 ${shortOrderId(order.orderId)} 嗎？`)) return;
+    if (!window.confirm(`確定要取消訂單 ${formatOrderNo(order)} 嗎？`)) return;
     setOrderActionBusy(true);
     setOrderError('');
     try {
@@ -1047,7 +1047,7 @@ export default function Menu() {
         if (result.subError) {
           setIsTakingOutSub(true);
           setIsCartOpen(true);
-          setOrderError(`內用主單已送出（${shortOrderId(result.main.orderId)}），外帶子單送出失敗：${result.subError.message}。請重試外帶子單。`);
+          setOrderError(`內用主單已送出（${formatOrderNo(result.main)}），外帶子單送出失敗：${result.subError.message}。請重試外帶子單。`);
           return;
         }
         submitted = result.main;
@@ -1589,7 +1589,7 @@ export default function Menu() {
                 <div><dt>桌號</dt><dd>{placedOrder.tableId || placedOrder.seat}</dd></div>
               )}
               <div><dt>總金額</dt><dd className="order-success-price">${placedOrder.totalPrice}</dd></div>
-              <div><dt>訂單編號</dt><dd>{shortOrderId(placedOrder.orderId)}</dd></div>
+              <div><dt>訂單編號</dt><dd>{formatOrderNo(placedOrder)}</dd></div>
               <div><dt>付款狀態</dt><dd>{isPaidOrder(placedOrder) ? '已付款' : '現場付款（未付款）'}</dd></div>
             </dl>
 
@@ -1600,7 +1600,7 @@ export default function Menu() {
                   <div><dt>取餐識別</dt><dd>{placedOrder.subOrder.pickupRef || '未填'}</dd></div>
                   <div><dt>取餐方式</dt><dd>盡快取餐（約 {placedOrder.subOrder.pickupTime}）</dd></div>
                   <div><dt>總金額</dt><dd>${placedOrder.subOrder.totalPrice}</dd></div>
-                  <div><dt>訂單編號</dt><dd>{shortOrderId(placedOrder.subOrder.orderId)}</dd></div>
+                  <div><dt>訂單編號</dt><dd>{formatOrderNo(placedOrder.subOrder)}</dd></div>
                   <div><dt>付款狀態</dt><dd>{isPaidOrder(placedOrder.subOrder) ? '已付款' : '現場付款（未付款）'}</dd></div>
                 </dl>
               </div>
@@ -1752,7 +1752,7 @@ export default function Menu() {
                     className={`order-status-tab ${activeOrder?.orderId === order.orderId ? 'active' : ''}`}
                     onClick={() => setSelectedOrderId(order.orderId)}
                   >
-                    {orderTypeLabel(order.orderType)} {shortOrderId(order.orderId)}
+                    {orderTypeLabel(order.orderType)} {formatOrderNo(order)}
                   </button>
                 ))}
               </div>
@@ -1778,7 +1778,7 @@ export default function Menu() {
                 [activeOrder].filter(Boolean).map(order => (
                   <div key={order.orderId} className="order-status-card">
                     <div className="order-status-meta">
-                      <span>編號: {shortOrderId(order.orderId)}</span>
+                      <span>編號: {formatOrderNo(order)}</span>
                       <span>{order.createdAt}</span>
                     </div>
 
@@ -1803,7 +1803,7 @@ export default function Menu() {
                     <div className="order-callout">
                       {normalizeOrderType(order.orderType) === ORDER_TYPE.TAKEOUT && order.pickupNo
                         ? `取餐序號 ${order.pickupNo}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`
-                        : `${shortOrderId(order.orderId)}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`}
+                        : `${formatOrderNo(order)}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`}
                     </div>
 
                     {/* 精簡狀態顯示 */}

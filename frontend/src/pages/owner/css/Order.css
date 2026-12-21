@@ -580,3 +580,121 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 廚房列印單：平常隱藏，只有 body.order-printing 且列印時顯示，黑白高對比。 */
+.order-print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body.order-printing #root {
+    display: none !important;
+  }
+
+  body.order-printing .order-print-sheet {
+    display: block;
+    color: #000;
+    background: #fff;
+    font-family: "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .order-print-sheet .order-print-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 8px;
+    border-bottom: 3px solid #000;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .order-print-sheet .order-print-no {
+    font-size: 42px;
+    font-weight: 800;
+    letter-spacing: 1px;
+  }
+
+  .order-print-sheet .order-print-type {
+    font-size: 24px;
+    font-weight: 700;
+    padding: 2px 10px;
+    border: 2px solid #000;
+  }
+
+  .order-print-sheet .order-print-meta {
+    margin: 12px 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #000;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .order-print-sheet .order-print-meta p,
+  .order-print-sheet .order-print-note,
+  .order-print-sheet .order-print-total {
+    margin: 4px 0;
+    font-size: 16px;
+  }
+
+  .order-print-sheet .order-print-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .order-print-sheet .order-print-item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px dashed #000;
+    font-size: 20px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .order-print-sheet .order-print-item-name {
+    flex: 1 1 auto;
+  }
+
+  .order-print-sheet .order-print-item-note {
+    display: block;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .order-print-sheet .order-print-item-subtotal {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .order-print-sheet .order-print-note {
+    margin-top: 12px;
+    padding: 6px 10px;
+    border: 2px solid #000;
+    font-size: 18px;
+    font-weight: 700;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .order-print-sheet .order-print-total {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 3px solid #000;
+    font-size: 24px;
+    font-weight: 800;
+    text-align: right;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

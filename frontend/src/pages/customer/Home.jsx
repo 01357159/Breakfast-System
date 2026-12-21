@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AuthControls from '../../auth/AuthControls';
 import { useAuth } from '../../auth/authContext';
-import { ORDER_TYPE, TAKEOUT_SEAT, normalizeOrderType, shortOrderId } from '../../data/orderTypes';
+import { ORDER_TYPE, TAKEOUT_SEAT, normalizeOrderType, formatOrderNo } from '../../data/orderTypes';
 import { getMenu, prepareMenuItems } from '../../data/menuData';
 import { getRemoteMenu } from '../../data/menuService';
 import { myOrders } from '../../data/orderService';
@@ -167,7 +167,7 @@ export default function Home() {
                 <li key={order.orderId} className="home-recent-item">
                   <div className="home-recent-info">
                     <span className="home-recent-meta">
-                      {shortOrderId(order.orderId)} · {order.createdDate || order.createdAt}
+                      {formatOrderNo(order)} · {order.createdDate || order.createdAt}
                       {order.createdAt && order.createdDate ? ` ${order.createdAt}` : ''}
                     </span>
                     <span className="home-recent-items">

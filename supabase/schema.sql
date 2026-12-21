@@ -32,7 +32,12 @@ create table private.orders (
     check(refund_status in ('NOT_REQUIRED','PENDING','SUCCESS','FAILED','MANUAL')),
   payment_status text not null default 'UNPAID'
     check(payment_status in ('UNPAID','PAID')),
+  daily_no integer,
   created_at timestamptz not null default now()
+);
+create table private.daily_counters (
+  day date primary key,
+  last_no integer not null
 );
 create index orders_customer_idx on private.orders(customer_id);
 create index orders_created_idx on private.orders(created_at desc);
@@ -71,8 +76,10 @@ alter table private.reviews enable row level security;
 alter table private.replies enable row level security;
 alter table private.menu_document enable row level security;
 alter table private.likes enable row level security;
+alter table private.daily_counters enable row level security;
 revoke all on private.owners, private.orders, private.reviews, private.replies from public, anon, authenticated;
 revoke all on private.menu_document, private.likes from public, anon, authenticated;
+revoke all on private.daily_counters from public, anon, authenticated;
 
 -- Privileged implementation functions live outside the exposed API schema.
 -- Each checks its own caller; public wrappers are SECURITY INVOKER.
@@ -94,7 +101,7 @@ $$;
 create function private.order_json(o private.orders) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object(
-    'orderId',o.id,'seat',o.seat,'tableId',o.table_id,'mode',o.mode,
+    'orderId',o.id,'dailyNo',o.daily_no,'seat',o.seat,'tableId',o.table_id,'mode',o.mode,
     'parentOrderId',o.parent_order_id,'items',o.items,'totalPrice',o.total,
     'orderType',o.order_type,'pickupType',o.pickup_type,'pickupRef',o.pickup_ref,
     'pickupTime',o.pickup_time,'pickupNo',o.pickup_no,'refundStatus',o.refund_status,
@@ -199,6 +206,7 @@ declare
   o private.orders; item jsonb; total numeric := 0; normalized jsonb := '[]';
   pickup_mode text := coalesce(p_mode, 'asap');
   slot_at timestamp; used integer; capacity constant integer := 6;
+  v_day date; v_daily_no integer;
 begin
   if p_id is null or p_receipt is null or p_receipt !~ '^[a-f0-9]{64}$'
     or p_seat is null or length(trim(p_seat)) not between 1 and 30
@@ -249,9 +257,13 @@ begin
   else
     p_pickup := to_char(private.pickup_estimate() at time zone 'Asia/Taipei','HH24:MI');
   end if;
+  v_day := (now() at time zone 'Asia/Taipei')::date;
+  insert into private.daily_counters(day,last_no) values (v_day,1)
+    on conflict (day) do update set last_no = private.daily_counters.last_no + 1
+    returning last_no into v_daily_no;
   insert into private.orders(
     id,receipt_hash,seat,pickup_time,order_type,pickup_type,pickup_ref,order_note,items,total,
-    mode,table_id,parent_order_id
+    mode,table_id,parent_order_id,daily_no
   )
     values(
       p_id,encode(sha256(convert_to(p_receipt,'UTF8')),'hex'),trim(p_seat),p_pickup,
@@ -259,7 +271,8 @@ begin
       nullif(trim(coalesce(p_note,'')),''),normalized,total,
       case when p_type = 'takeout' then 'TAKEOUT' else 'DINE_IN' end,
       case when p_type = 'takeout' then null else trim(p_seat) end,
-      case when p_type = 'takeout' then p_parent_id else null end
+      case when p_type = 'takeout' then p_parent_id else null end,
+      v_daily_no
     )
     on conflict(id) do nothing;
   select * into strict o from private.orders where id = p_id
