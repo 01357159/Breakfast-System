@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { formatOrderNo, isPaidOrder, normalizeOrderType, shortOrderId } from '../../data/orderTypes';
+import { formatOrderNo, isPaidOrder, shortOrderId } from '../../data/orderTypes';
 import { setOrderStatus } from '../../data/orderService';
 import { runBatchStatusUpdate } from './batchOrderStatus';
 import { autoAcceptAfterPayment, nextPrintableOrder, takeNewAcceptedOrders } from './autoPrint';
 import { sortOrdersForTab } from './orderSort';
+import { orderTypeOf, splitBoardOrders } from './orderBoard';
 import { applyPosKeypad } from './posKeypad';
 import './css/Order.css';
 
@@ -20,6 +21,18 @@ const ORDER_TABS = [
   { id: 'rejected', label: '已拒絕' },
   { id: 'cancelled', label: '已取消' },
 ];
+
+// 桌機看板只把歷史狀態收成次要分頁
+const SECONDARY_TABS = ORDER_TABS.filter((tab) =>
+  tab.id === 'completed' || tab.id === 'rejected' || tab.id === 'cancelled');
+
+// 手機單欄分頁版面的最大寬度；桌機（≥960px）顯示雙欄看板
+const MOBILE_LAYOUT_QUERY = '(max-width: 959px)';
+
+function detectMobileLayout() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
+}
 
 const TYPE_FILTERS = [
   { id: 'all', label: '全部' },
@@ -52,14 +65,6 @@ function keypadAriaLabel(key) {
   if (key === 'backspace') return '刪除最後一位';
   if (key === '00') return '輸入 00';
   return `輸入 ${key}`;
-}
-
-// 相容新舊欄位：mode（DINE_IN/TAKEOUT）、orderType（dine-in/takeout）與舊底線寫法。
-function orderTypeOf(order) {
-  const raw = order.mode || order.orderType;
-  const normalized = String(raw || '').toLowerCase().replace(/_/g, '-');
-  if (normalized === 'take-out') return 'takeout';
-  return normalizeOrderType(raw);
 }
 
 function formatSyncTime(value) {
@@ -285,8 +290,9 @@ export default function Order({
   typeFilter = 'all',
   setTypeFilter,
 }) {
-  // 目前選取的訂單分頁
-  const [activeOrderTab, setActiveOrderTab] = useState('pending');
+  // 版面：手機（<960px）走原本單欄分頁；桌機預設 'board' 雙欄看板，次要分頁為各歷史狀態
+  const [isMobile, setIsMobile] = useState(detectMobileLayout);
+  const [activeOrderTab, setActiveOrderTab] = useState(() => (isMobile ? 'pending' : 'board'));
   const [payingOrderId, setPayingOrderId] = useState(null);
   // 是否已送出收款：搭配 orders / busyOrder 推導付款頁狀態，不需額外 effect
   const [submitted, setSubmitted] = useState(false);
@@ -298,6 +304,20 @@ export default function Order({
   const [printQueue, setPrintQueue] = useState([]);
   const seenOrderIdsRef = useRef(null);
   const safeTypeFilter = typeFilter || 'all';
+
+  // 視窗縮放跨過 960px 時切換版面，並清空只屬於原版面的選取與批次訊息
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mql = window.matchMedia(MOBILE_LAYOUT_QUERY);
+    const onChange = (event) => {
+      setIsMobile(event.matches);
+      setActiveOrderTab(event.matches ? 'pending' : 'board');
+      setSelectedIds([]);
+      setBatchMessage('');
+    };
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
 
   const payingOrder = payingOrderId
     ? orders.find((order) => order.orderId === payingOrderId) || null
@@ -418,27 +438,37 @@ export default function Order({
     ? orders
     : orders.filter((order) => orderTypeOf(order) === safeTypeFilter);
 
+  const boardOrders = splitBoardOrders(orders, safeTypeFilter);
+
   // 只顯示目前分頁的訂單：其他分頁舊→新，已取消／已完成分頁依付款狀態分組、新→舊
-  const filteredOrders = sortOrdersForTab(
-    typeOrders.filter((order) => matchesTab(order, activeOrderTab)),
-    activeOrderTab,
-  );
+  const filteredOrders = activeOrderTab === 'board'
+    ? boardOrders.pending
+    : sortOrdersForTab(
+      typeOrders.filter((order) => matchesTab(order, activeOrderTab)),
+      activeOrderTab,
+    );
 
   // 分頁數量永遠以全部訂單計算，不隨取餐方式篩選變動
   function getOrderCount(status) {
     return orders.filter((order) => matchesTab(order, status)).length;
   }
 
-  // 只在目前分頁的訂單範圍內選取，切換分頁或篩選時清空
+  // 只在目前可見範圍內選取：桌機看板只有左欄 pending 可選，手機依目前分頁
   const visibleIds = filteredOrders.map((order) => order.orderId);
   const selectedVisibleIds = selectedIds.filter((id) => visibleIds.includes(id));
   const allSelected = visibleIds.length > 0 && selectedVisibleIds.length === visibleIds.length;
-  // 只有新訂單與製作中分頁提供批次操作，其他分頁不顯示勾選框
-  const isBatchTab = activeOrderTab === 'pending' || activeOrderTab === 'accepted';
-  const batchActions = BATCH_ACTIONS.filter((action) => action.from.includes(activeOrderTab));
+  // 批次操作對應目前可見的欄／分頁：桌機看板為 pending，手機為新訂單／製作中分頁
+  const batchSourceTab = isMobile ? activeOrderTab : (activeOrderTab === 'board' ? 'pending' : activeOrderTab);
+  const isBatchTab = isMobile
+    ? activeOrderTab === 'pending' || activeOrderTab === 'accepted'
+    : activeOrderTab === 'board';
+  const batchActions = isBatchTab
+    ? BATCH_ACTIONS.filter((action) => action.from.includes(batchSourceTab))
+    : [];
 
   function changeOrderTab(tabId) {
-    setActiveOrderTab(tabId);
+    // 桌機再點一次目前次要分頁即回到看板
+    setActiveOrderTab((current) => (!isMobile && current === tabId ? 'board' : tabId));
     setSelectedIds([]);
     setBatchMessage('');
   }
@@ -504,11 +534,207 @@ export default function Order({
 
   const activeTabLabel = ORDER_TABS.find((tab) => tab.id === activeOrderTab)?.label || '';
   const typeLabel = safeTypeFilter === 'takeout' ? '外帶' : safeTypeFilter === 'dine-in' ? '內用' : '';
-  const emptyText = orders.length === 0
-    ? '目前沒有訂單。請先到顧客端送出一筆訂單。'
-    : typeOrders.length === 0
-      ? `目前沒有${typeLabel}訂單。`
-      : `目前沒有${typeLabel ? `${typeLabel}的` : ''}${activeTabLabel}。`;
+  function emptyTextFor(label) {
+    if (orders.length === 0) return '目前沒有訂單。請先到顧客端送出一筆訂單。';
+    if (typeOrders.length === 0) return `目前沒有${typeLabel}訂單。`;
+    return `目前沒有${typeLabel ? `${typeLabel}的` : ''}${label}。`;
+  }
+
+  const isBoardView = !isMobile && activeOrderTab === 'board';
+
+  function renderBatchBar() {
+    return (
+      <div className="batch-bar" role="group" aria-label="批次操作">
+        <label className="batch-select-all">
+          <input
+            type="checkbox"
+            checked={allSelected}
+            disabled={batchBusy}
+            onChange={toggleAll}
+            aria-label="全選或取消全選目前訂單"
+          />
+          全選/取消全選
+        </label>
+        <span className="batch-count">已選 {selectedVisibleIds.length} 筆</span>
+        <div className="batch-actions">
+          {batchActions.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              className={`batch-button batch-${action.id}`}
+              disabled={batchBusy || selectedVisibleIds.length === 0}
+              aria-label={`${action.label}已選取的 ${selectedVisibleIds.length} 筆訂單`}
+              onClick={() => handleBatchAction(action)}
+            >
+              {batchBusy ? `${action.label}中…` : action.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  function renderOrderCard(order, selectable) {
+    const orderType = orderTypeOf(order);
+    const paid = isPaidOrder(order);
+    return (
+      <article className="order-card" key={order.orderId}>
+        <div className="order-card-heading">
+          {selectable && (
+            <input
+              type="checkbox"
+              className="order-select"
+              checked={selectedVisibleIds.includes(order.orderId)}
+              disabled={batchBusy}
+              onChange={() => toggleOrder(order.orderId)}
+              aria-label={`選取訂單 ${formatOrderNo(order)}`}
+            />
+          )}
+          <h3>{formatOrderNo(order)}</h3>
+          <span className={`order-type-badge ${orderType}`}>
+            {orderType === 'takeout' ? '外帶' : '內用'}
+          </span>
+          {order.parentOrderId && (
+            <span className="order-parent-badge">
+              外帶子單 · 主單 {shortOrderId(order.parentOrderId)}
+            </span>
+          )}
+        </div>
+
+        {orderType === 'takeout' ? (
+          <p>
+            取餐識別：<b>{order.pickupRef || '未填寫'}</b>
+            {order.pickupNo && (
+              <span className="order-pickup-no">取餐序號 {order.pickupNo}</span>
+            )}
+          </p>
+        ) : (
+          <p>桌號：{order.tableId || order.seat}</p>
+        )}
+
+        <p>
+          {orderType === 'takeout'
+            ? `${order.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：約 ${order.pickupTime}`
+            : `取餐時間：${order.pickupTime}`}
+        </p>
+        <p>下單時間：{order.createdAt}</p>
+
+        <div className="order-items">
+          {order.items.map((item, index) => (
+            <p className="order-item-row" key={`${order.orderId}-${item.id}-${index}`}>
+              <span className="order-item-text">
+                {item.name} × {item.qty}
+                {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
+              </span>
+              <span className="order-item-price">NT$ {item.subtotal}</span>
+            </p>
+          ))}
+        </div>
+
+        {order.orderNote && (
+          <p className="order-order-note">整筆備註：{order.orderNote}</p>
+        )}
+
+        <p className="order-total">
+          總金額：NT$ {order.totalPrice}
+        </p>
+
+        <p>
+          狀態：{statusNames[order.status] || order.status}
+        </p>
+        <p>
+          付款狀態：{paid ? '已付款' : '未付款'}
+        </p>
+
+        <div className="order-actions">
+          <button
+            type="button"
+            className="print-button"
+            onClick={() => handlePrint(order)}
+          >
+            🖨️ 列印單
+          </button>
+
+          {paid ? (
+            <button
+              type="button"
+              disabled={busyOrder === order.orderId}
+              onClick={() => updatePayment(order.orderId, 'UNPAID')}
+            >
+              改為未付款
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="pay-button"
+              disabled={busyOrder === order.orderId}
+              onClick={() => openPayment(order)}
+            >
+              💳 結帳
+            </button>
+          )}
+
+          {order.status === 'pending' && (
+            <>
+              <button
+                type="button"
+                disabled={busyOrder === order.orderId}
+                className="accept-button"
+                onClick={() => handleAcceptOrder(order)}
+              >
+                接受訂單
+              </button>
+
+              <button
+                type="button"
+                disabled={busyOrder === order.orderId}
+                className="reject-button"
+                onClick={() =>
+                  updateStatus(order.orderId, 'rejected')
+                }
+              >
+                拒絕訂單
+              </button>
+            </>
+          )}
+
+          {(order.status === 'accepted' || order.status === 'making') && (
+            <button
+              type="button"
+              disabled={busyOrder === order.orderId}
+              className="complete-button"
+              onClick={() =>
+                updateStatus(order.orderId, 'completed')
+              }
+            >
+              完成訂單
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  }
+
+  const typeFilterButtons = (
+    <div className="owner-order-filters" role="group" aria-label="依取餐方式篩選">
+      {TYPE_FILTERS.map((filter) => (
+        <button
+          key={filter.id}
+          type="button"
+          className={safeTypeFilter === filter.id ? 'active' : ''}
+          onClick={() => changeTypeFilter(filter.id)}
+        >
+          {filter.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const batchMessageBlock = batchMessage && (
+    <p className="batch-message" role="alert">
+      {batchMessage}
+    </p>
+  );
 
   // 列印提示固定在畫面下方，收款頁（含完成畫面）與列表都要看得到
   const printedToast = printedNotice && (
@@ -534,7 +760,7 @@ export default function Order({
   }
 
   return (
-    <section className="owner-panel">
+    <section className={`owner-panel order-panel ${isMobile ? 'order-layout-mobile' : 'order-layout-desktop'}`}>
       <div className="owner-panel-heading">
         <h2>
           顧客訂單
@@ -551,218 +777,101 @@ export default function Order({
         </div>
       </div>
 
-      {/* 訂單狀態分頁與取餐方式篩選同一列，窄螢幕換行 */}
+      {/* 狀態分頁與取餐方式篩選同一列；桌機只留歷史次要分頁，手機保留全部分頁 */}
       <div className="owner-order-filter-bar">
-        <nav className="owner-tabs owner-order-status-tabs">
-          {ORDER_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className={activeOrderTab === tab.id ? 'active' : ''}
-              onClick={() => changeOrderTab(tab.id)}
-            >
-              {tab.label}（{getOrderCount(tab.id)}）
-            </button>
-          ))}
-        </nav>
+        {isMobile ? (
+          <nav className="owner-tabs owner-order-status-tabs">
+            {ORDER_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={activeOrderTab === tab.id ? 'active' : ''}
+                onClick={() => changeOrderTab(tab.id)}
+              >
+                {tab.label}（{getOrderCount(tab.id)}）
+              </button>
+            ))}
+          </nav>
+        ) : (
+          <nav className="owner-tabs owner-order-status-tabs owner-order-secondary-tabs" aria-label="歷史訂單">
+            {SECONDARY_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={activeOrderTab === tab.id ? 'active' : ''}
+                onClick={() => changeOrderTab(tab.id)}
+              >
+                {tab.label}（{getOrderCount(tab.id)}）
+              </button>
+            ))}
+          </nav>
+        )}
 
-        <div className="owner-order-filters" role="group" aria-label="依取餐方式篩選">
-          {TYPE_FILTERS.map((filter) => (
-            <button
-              key={filter.id}
-              type="button"
-              className={safeTypeFilter === filter.id ? 'active' : ''}
-              onClick={() => changeTypeFilter(filter.id)}
-            >
-              {filter.label}
-            </button>
-          ))}
-        </div>
+        {typeFilterButtons}
       </div>
 
-      {/* 目前分頁的訂單 */}
-      {filteredOrders.length === 0 ? (
-        <p className="empty-message">{emptyText}</p>
+      {isBoardView ? (
+        /* 桌機主要視圖：左新訂單（pending）、右製作中（accepted/making）雙欄看板 */
+        <div className="order-board">
+          <section className="order-board-column order-board-column-pending" aria-label="新訂單">
+            <div className="order-board-column-heading">
+              <h3>新訂單</h3>
+              <span className="order-board-count">{boardOrders.pending.length} 筆</span>
+            </div>
+            {boardOrders.pending.length === 0 ? (
+              <p className="empty-message">{emptyTextFor('新訂單')}</p>
+            ) : (
+              <>
+                {renderBatchBar()}
+                {batchMessageBlock}
+                <div className="order-list">
+                  {boardOrders.pending.map((order) => renderOrderCard(order, true))}
+                </div>
+              </>
+            )}
+          </section>
+
+          <section className="order-board-column order-board-column-preparing" aria-label="製作中">
+            <div className="order-board-column-heading">
+              <h3>製作中</h3>
+              <span className="order-board-count">{boardOrders.preparing.length} 筆</span>
+            </div>
+            {boardOrders.preparing.length === 0 ? (
+              <p className="empty-message">{emptyTextFor('製作中')}</p>
+            ) : (
+              <div className="order-list">
+                {boardOrders.preparing.map((order) => renderOrderCard(order, false))}
+              </div>
+            )}
+          </section>
+        </div>
       ) : (
         <>
-          {isBatchTab && (
-            <div className="batch-bar" role="group" aria-label="批次操作">
-              <label className="batch-select-all">
-                <input
-                  type="checkbox"
-                  checked={allSelected}
-                  disabled={batchBusy}
-                  onChange={toggleAll}
-                  aria-label="全選或取消全選目前分頁訂單"
-                />
-                全選/取消全選
-              </label>
-              <span className="batch-count">已選 {selectedVisibleIds.length} 筆</span>
-              <div className="batch-actions">
-                {batchActions.map((action) => (
-                  <button
-                    key={action.id}
-                    type="button"
-                    className={`batch-button batch-${action.id}`}
-                    disabled={batchBusy || selectedVisibleIds.length === 0}
-                    aria-label={`${action.label}已選取的 ${selectedVisibleIds.length} 筆訂單`}
-                    onClick={() => handleBatchAction(action)}
-                  >
-                    {batchBusy ? `${action.label}中…` : action.label}
-                  </button>
-                ))}
-              </div>
+          {!isMobile && (
+            <div className="order-list-back-row">
+              <button
+                type="button"
+                className="order-back-button"
+                onClick={() => changeOrderTab('board')}
+              >
+                ← 回到看板
+              </button>
             </div>
           )}
 
-          {batchMessage && (
-            <p className="batch-message" role="alert">
-              {batchMessage}
-            </p>
+          {/* 目前分頁的訂單 */}
+          {filteredOrders.length === 0 ? (
+            <p className="empty-message">{emptyTextFor(activeTabLabel)}</p>
+          ) : (
+            <>
+              {isBatchTab && renderBatchBar()}
+              {batchMessageBlock}
+
+              <div className={`order-list${isMobile ? '' : ' order-list-view'}`}>
+                {filteredOrders.map((order) => renderOrderCard(order, isBatchTab))}
+              </div>
+            </>
           )}
-
-          <div className="order-list">
-            {filteredOrders.map((order) => {
-              const orderType = orderTypeOf(order);
-              const paid = isPaidOrder(order);
-              return (
-                <article className="order-card" key={order.orderId}>
-                <div className="order-card-heading">
-                  {isBatchTab && (
-                    <input
-                      type="checkbox"
-                      className="order-select"
-                      checked={selectedVisibleIds.includes(order.orderId)}
-                      disabled={batchBusy}
-                      onChange={() => toggleOrder(order.orderId)}
-                      aria-label={`選取訂單 ${formatOrderNo(order)}`}
-                    />
-                  )}
-                  <h3>{formatOrderNo(order)}</h3>
-                <span className={`order-type-badge ${orderType}`}>
-                  {orderType === 'takeout' ? '外帶' : '內用'}
-                </span>
-                {order.parentOrderId && (
-                  <span className="order-parent-badge">
-                    外帶子單 · 主單 {shortOrderId(order.parentOrderId)}
-                  </span>
-                )}
-              </div>
-
-              {orderType === 'takeout' ? (
-                <p>
-                  取餐識別：<b>{order.pickupRef || '未填寫'}</b>
-                  {order.pickupNo && (
-                    <span className="order-pickup-no">取餐序號 {order.pickupNo}</span>
-                  )}
-                </p>
-              ) : (
-                <p>桌號：{order.tableId || order.seat}</p>
-              )}
-
-              <p>
-                {orderType === 'takeout'
-                  ? `${order.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：約 ${order.pickupTime}`
-                  : `取餐時間：${order.pickupTime}`}
-              </p>
-              <p>下單時間：{order.createdAt}</p>
-
-              <div className="order-items">
-                {order.items.map((item, index) => (
-                  <p className="order-item-row" key={`${order.orderId}-${item.id}-${index}`}>
-                    <span className="order-item-text">
-                      {item.name} × {item.qty}
-                      {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
-                    </span>
-                    <span className="order-item-price">NT$ {item.subtotal}</span>
-                  </p>
-                ))}
-              </div>
-
-              {order.orderNote && (
-                <p className="order-order-note">整筆備註：{order.orderNote}</p>
-              )}
-
-              <p className="order-total">
-                總金額：NT$ {order.totalPrice}
-              </p>
-
-              <p>
-                狀態：{statusNames[order.status] || order.status}
-              </p>
-              <p>
-                付款狀態：{paid ? '已付款' : '未付款'}
-              </p>
-
-              <div className="order-actions">
-                <button
-                  type="button"
-                  className="print-button"
-                  onClick={() => handlePrint(order)}
-                >
-                  🖨️ 列印單
-                </button>
-
-                {paid ? (
-                  <button
-                    type="button"
-                    disabled={busyOrder === order.orderId}
-                    onClick={() => updatePayment(order.orderId, 'UNPAID')}
-                  >
-                    改為未付款
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="pay-button"
-                    disabled={busyOrder === order.orderId}
-                    onClick={() => openPayment(order)}
-                  >
-                    💳 結帳
-                  </button>
-                )}
-
-                {order.status === 'pending' && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={busyOrder === order.orderId}
-                      className="accept-button"
-                      onClick={() => handleAcceptOrder(order)}
-                    >
-                      接受訂單
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busyOrder === order.orderId}
-                      className="reject-button"
-                      onClick={() =>
-                        updateStatus(order.orderId, 'rejected')
-                      }
-                    >
-                      拒絕訂單
-                    </button>
-                  </>
-                )}
-
-                {(order.status === 'accepted' || order.status === 'making') && (
-                  <button
-                    type="button"
-                    disabled={busyOrder === order.orderId}
-                    className="complete-button"
-                    onClick={() =>
-                      updateStatus(order.orderId, 'completed')
-                    }
-                  >
-                    完成訂單
-                  </button>
-                )}
-              </div>
-                </article>
-              );
-            })}
-          </div>
         </>
       )}
 

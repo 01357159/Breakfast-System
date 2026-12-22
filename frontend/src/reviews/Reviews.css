@@ -513,9 +513,11 @@
 }
 
 .review-owner-gate {
+  width: calc(100% - 24px);
   max-width: 650px;
   margin: 60px auto;
   padding: 28px;
+  box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
@@ -524,6 +526,13 @@
   font-size: 16px;
   line-height: 1.6;
   color: var(--ink);
+}
+
+@media (max-width: 600px) {
+  .review-owner-gate {
+    margin: 24px auto;
+    padding: 20px;
+  }
 }
 
 /* 篩選／排序與按讚 */

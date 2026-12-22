@@ -647,6 +647,30 @@
 }
 
 /* 本機模式店家登入閘門 */
+.owner-gate-home-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-sm, 8px);
+  color: var(--brand, #d9480f);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.owner-gate-home-link:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .owner-gate-home-link:hover {
+    color: var(--brand-strong, #b93a0b);
+    text-decoration: underline;
+  }
+}
+
 .review-owner-gate.owner-demo-gate {
   position: relative;
   width: min(440px, calc(100% - 24px));

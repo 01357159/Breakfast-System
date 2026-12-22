@@ -12,6 +12,7 @@ import {
 } from '../../data/menuService';
 
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import './css/OwnerApp.css';
 import { useAuth } from '../../auth/authContext';
 import AuthControls from '../../auth/AuthControls';
@@ -46,7 +47,9 @@ export default function OwnerApp() {
     return <DemoOwnerGate />;
   }
   if (auth.loading || !auth.user || !auth.isOwner || auth.error) {
-    return <main className="review-owner-gate"><h1>早餐店老闆後台</h1>
+    return <main className="review-owner-gate">
+      <Link className="owner-gate-home-link" to="/customer">← 返回顧客首頁</Link>
+      <h1>早餐店老闆後台</h1>
       <p>{auth.loading ? '正在確認店家權限…' : auth.user ? '此帳號尚未取得店家權限，請聯絡管理員。' : '請使用已授權的店家帳號登入。'}</p>
       <AuthControls owner />
     </main>;
@@ -87,6 +90,7 @@ function DemoOwnerGate() {
 
   return (
     <main className="review-owner-gate owner-demo-gate">
+      <Link className="owner-gate-home-link" to="/customer">← 返回顧客首頁</Link>
       <h1>早餐店老闆後台 — 店家登入</h1>
       <p>本機展示模式，請輸入店家帳號密碼。</p>
       <form className="owner-demo-form" onSubmit={handleSubmit}>
