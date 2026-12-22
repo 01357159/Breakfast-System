@@ -556,12 +556,14 @@
 
 .owner-page .payment-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
   gap: 20px;
   align-items: start;
 }
 
 .owner-page .payment-controls {
+  position: sticky;
+  top: 16px;
   min-width: 0;
 }
 
@@ -615,7 +617,7 @@
 }
 
 .owner-page .payment-methods {
-  margin-top: 12px;
+  margin-top: 0;
 }
 
 .owner-page .payment-section-label {
@@ -719,8 +721,7 @@
 
 /* 螢幕數字鍵盤（POS 現金收款） */
 .owner-page .pos-keypad-box {
-  max-width: 300px;
-  margin: 10px auto 0;
+  margin: 10px 0 0;
 }
 
 .owner-page .pos-keypad-clear {
@@ -930,10 +931,67 @@
   margin: 20px auto 0;
 }
 
+/* 桌機／平板 ≥900px：版面置中限寬，操作區與按鍵放大回好按的尺寸 */
+@media (min-width: 900px) {
+  .owner-page .payment-layout {
+    max-width: 1080px;
+    margin: 0 auto;
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .owner-page .payment-summary p.payment-total b {
+    font-size: 26px;
+  }
+
+  .owner-page .payment-method-chip {
+    min-height: 44px;
+    font-size: 14px;
+  }
+
+  .owner-page .payment-cash input {
+    min-height: 48px;
+    font-size: 22px;
+  }
+
+  .owner-page .pos-keypad-box {
+    max-width: 360px;
+    margin: 12px auto 0;
+  }
+
+  .owner-page .pos-keypad {
+    gap: 8px;
+  }
+
+  .owner-page .pos-keypad-key {
+    min-height: 52px;
+    font-size: 20px;
+  }
+
+  .owner-page .pos-keypad-clear {
+    min-height: 40px;
+  }
+
+  .owner-page .payment-quick-button {
+    min-height: 38px;
+    font-size: 13px;
+  }
+
+  .owner-page .payment-confirm-button {
+    min-height: 52px;
+    font-size: 17px;
+  }
+}
+
 @media (max-width: 899px) {
   .owner-page .payment-layout {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+
+  .owner-page .payment-controls {
+    position: static;
   }
 }
 

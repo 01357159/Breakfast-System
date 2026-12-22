@@ -113,28 +113,34 @@ language sql stable set search_path = '' as $$
     'createdAt',to_char(o.created_at at time zone 'Asia/Taipei','HH24:MI')
   );
 $$;
+-- 每筆訂單備餐時間：5 + ceil(餐點總數量 / 3)；沒有 items 或非 array 時總數量視為 0（5 分鐘）。
+create function private.items_prep_minutes(p_items jsonb) returns integer
+language sql immutable set search_path = '' as $$
+  select 5 + ceil(coalesce((
+    select sum((elem->>'qty')::numeric)
+    from jsonb_array_elements(
+      case when jsonb_typeof(p_items) = 'array' then p_items else '[]'::jsonb end
+    ) elem
+    where jsonb_typeof(elem->'qty') = 'number'
+  ), 0) / 3.0)::int;
+$$;
 -- 佇列：內用＋外帶一起計算
 create function private.queue_ahead() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  with active as (
-    select order_type, count(*) as c
-    from private.orders
-    where status in ('pending', 'accepted', 'making')
-    group by order_type
-  )
   select jsonb_build_object(
-    'count', coalesce(sum(c), 0),
-    'takeoutCount', coalesce(sum(c) filter (where order_type = 'takeout'), 0),
-    'dineInCount', coalesce(sum(c) filter (where order_type = 'dine-in'), 0),
-    'estimatedMinutes', 5 * coalesce(sum(c), 0)
+    'count', count(*),
+    'takeoutCount', count(*) filter (where order_type = 'takeout'),
+    'dineInCount', count(*) filter (where order_type = 'dine-in'),
+    'estimatedMinutes', 15 + coalesce(sum(private.items_prep_minutes(items)), 0)
   )
-  from active;
+  from private.orders
+  where status in ('pending', 'accepted', 'making');
 $$;
 -- 外帶取餐排程：固定 10 分鐘一檔、每檔 6 單，取餐識別與時段名額由後端提供。
 create function private.pickup_estimate() returns timestamptz
 language sql stable set search_path = '' as $$
   with q as (
-    select 15 + 5 * count(*) as mins
+    select 15 + coalesce(sum(private.items_prep_minutes(items)), 0) as mins
     from private.orders
     where status in ('pending', 'accepted', 'making')
   )
@@ -257,7 +263,12 @@ begin
         and ord.status not in ('rejected','cancelled');
     if used >= capacity then raise exception '該時段已滿，請改選'; end if;
   else
-    p_pickup := to_char(private.pickup_estimate() at time zone 'Asia/Taipei','HH24:MI');
+    -- 新訂單也佔用自己的備餐時間，pickup_estimate() 只算已存在的進行中訂單。
+    p_pickup := to_char(
+      (private.pickup_estimate() + make_interval(mins => private.items_prep_minutes(normalized)))
+        at time zone 'Asia/Taipei',
+      'HH24:MI'
+    );
   end if;
   v_day := (now() at time zone 'Asia/Taipei')::date;
   insert into private.daily_type_counters(day, order_type, last_no)
@@ -593,7 +604,7 @@ create function public.toggle_like(p_target_key text,p_client_id uuid) returns j
 create function public.like_counts(p_target_keys text[]) returns jsonb language sql stable security invoker set search_path='' as $$ select private.like_counts(p_target_keys); $$;
 
 revoke all on function private.require_customer(), private.order_json(private.orders),
-  private.pickup_estimate() from public, anon, authenticated;
+  private.items_prep_minutes(jsonb), private.pickup_estimate() from public, anon, authenticated;
 -- Restrict only functions created here; leave any other public functions alone.
 do $$
 declare f record;

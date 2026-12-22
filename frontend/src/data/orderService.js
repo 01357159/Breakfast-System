@@ -1,7 +1,7 @@
 import { supabase, rpc } from '../lib/supabase';
 import { receiptKey, submitGuestOrder, cancelGuestOrderLocal } from './guestCheckout';
 import { ORDER_MODE, normalizeMode, normalizeOrderType, normalizePaymentStatus } from './orderTypes';
-import { estimateWaitMinutes } from './pickupSlots';
+import { estimateWaitMinutes, estimateWorkloadMinutes } from './pickupSlots';
 
 const ORDERS_KEY = 'breakfast_orders';
 const PICKUP_SEQ_KEY = 'breakfast_pickup_seq';
@@ -179,7 +179,7 @@ export async function getQueueAhead({ excludeIds = [] } = {}) {
       count: active.length,
       takeoutCount,
       dineInCount: active.length - takeoutCount,
-      estimatedMinutes: estimateWaitMinutes(active.length),
+      estimatedMinutes: estimateWorkloadMinutes(active),
     };
   }
   const data = await rpc('queue_ahead');

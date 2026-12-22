@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { DINE_IN_PATH } from '../../data/tables';
+import { QR_HISTORY_KEY, parseQrLabels, removeQrItem, upsertQrItem } from './qrHistory';
 import './css/OwnerApp.css';
 import './css/QrCodes.css';
 
@@ -15,14 +16,60 @@ const getOrigin = () => {
 
 const qrOptions = { width: 1000, margin: 2, errorCorrectionLevel: 'M' };
 
-// Owner tool: type a table id, generate one live QR code, preview / copy / print / download.
+const loadLabels = () => {
+  try {
+    return parseQrLabels(window.localStorage.getItem(QR_HISTORY_KEY));
+  } catch {
+    return [];
+  }
+};
+
+const saveLabels = (list) => {
+  try {
+    window.localStorage.setItem(QR_HISTORY_KEY, JSON.stringify(list.map((item) => item.label)));
+  } catch {
+    // private mode / quota: history just won't survive a reload
+  }
+};
+
+// Owner tool: type a table id, generate QR codes, keep them in a list (copy / print / download / remove).
 export default function QrCodes() {
   const [tableId, setTableId] = useState('');
-  const [generated, setGenerated] = useState(null); // { label, url, src }
-  const [copied, setCopied] = useState(false);
+  const [qrList, setQrList] = useState([]); // [{ label, url, src }]
+  const [copiedLabel, setCopiedLabel] = useState(null);
   const [printJob, setPrintJob] = useState(null); // { src, label }
   const [busy, setBusy] = useState(false);
   const origin = getOrigin();
+
+  // Restore saved table labels on mount, regenerating their QR images asynchronously.
+  useEffect(() => {
+    let cancelled = false;
+    const labels = loadLabels();
+    if (!labels.length) return undefined;
+    Promise.all(labels.map(async (label) => {
+      const url = `${origin}${DINE_IN_PATH(label)}`;
+      try {
+        const src = await QRCode.toDataURL(url, qrOptions);
+        return { label, url, src };
+      } catch {
+        return null; // skip entries that fail to generate
+      }
+    })).then((items) => {
+      if (cancelled) return;
+      const restored = items.filter(Boolean);
+      if (!restored.length) return;
+      // Drop labels the user removed (or never saved) while restoring.
+      const saved = new Set(loadLabels());
+      setQrList((current) => {
+        const present = new Set(current.map((item) => item.label));
+        const additions = restored.filter((item) => saved.has(item.label) && !present.has(item.label));
+        return additions.length ? [...current, ...additions] : current;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [origin]);
 
   const generate = async (rawId) => {
     const id = String(rawId ?? '').trim();
@@ -31,34 +78,54 @@ export default function QrCodes() {
     setBusy(true);
     try {
       const src = await QRCode.toDataURL(url, qrOptions);
-      setGenerated({ label: id, url, src });
+      setQrList((current) => {
+        const next = upsertQrItem(current, { label: id, url, src });
+        saveLabels(next);
+        return next;
+      });
     } finally {
       setBusy(false);
     }
   };
 
-  const copy = async () => {
-    if (!generated) return;
+  const copy = async (item) => {
     try {
-      await navigator.clipboard.writeText(generated.url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      await navigator.clipboard.writeText(item.url);
+      setCopiedLabel(item.label);
+      setTimeout(() => setCopiedLabel((label) => (label === item.label ? null : label)), 1500);
     } catch {
-      window.prompt('請手動複製這個網址', generated.url);
+      window.prompt('請手動複製這個網址', item.url);
     }
   };
 
-  const download = () => {
-    if (!generated) return;
+  const download = (item) => {
     const a = document.createElement('a');
-    a.href = generated.src;
-    a.download = `qr-${generated.label.replace(/\s+/g, '-')}.png`;
+    a.href = item.src;
+    a.download = `qr-${item.label.replace(/\s+/g, '-')}.png`;
     a.click();
   };
 
-  const printSingle = () => {
-    if (!generated) return;
-    setPrintJob({ src: generated.src, label: generated.label });
+  const printSingle = (item) => {
+    setPrintJob({ src: item.src, label: item.label });
+  };
+
+  const remove = (label) => {
+    setQrList((current) => {
+      const next = removeQrItem(current, label);
+      saveLabels(next);
+      return next;
+    });
+    setCopiedLabel((current) => (current === label ? null : current));
+    setPrintJob((current) => (current?.label === label ? null : current));
+  };
+
+  const clearAll = () => {
+    if (!qrList.length) return;
+    if (!window.confirm('確定要清除全部已產生的 QR Code？')) return;
+    setQrList([]);
+    saveLabels([]);
+    setCopiedLabel(null);
+    setPrintJob(null);
   };
 
   // Print only the portal sheet: wait for the image to decode, hide the app while printing, clean up afterwards.
@@ -115,24 +182,48 @@ export default function QrCodes() {
         </form>
       </div>
 
-      {generated && (
-        <div className="qr-block qr-result">
-          <h3>{generated.label}</h3>
-          <div className="qr-result-body">
-            <img className="qr-image qr-preview" src={generated.src} alt={`${generated.label} QR Code`} width="200" height="200" />
-            <div className="qr-result-controls">
-              <div className="qr-link-row">
-                <code>{generated.url}</code>
-                <button type="button" onClick={copy}>{copied ? '已複製' : '複製連結'}</button>
-              </div>
-              <div className="qr-result-actions">
-                <button type="button" onClick={printSingle}>列印 QR Code</button>
-                <button type="button" onClick={download}>下載 PNG</button>
-              </div>
-            </div>
-          </div>
+      <div className="qr-block qr-list-block">
+        <div className="qr-list-head">
+          <h3>已產生的 QR Code（{qrList.length}）</h3>
+          {qrList.length > 0 && (
+            <button type="button" className="qr-clear-all" onClick={clearAll}>全部清除</button>
+          )}
         </div>
-      )}
+        {qrList.length === 0 ? (
+          <p className="qr-empty">尚未產生 QR Code</p>
+        ) : (
+          <ul className="qr-list">
+            {qrList.map((item) => (
+              <li className="qr-card" key={item.label}>
+                <div className="qr-card-head">
+                  <h4>{item.label}</h4>
+                  <button
+                    type="button"
+                    className="qr-remove"
+                    onClick={() => remove(item.label)}
+                    aria-label={`移除 ${item.label} 的 QR Code`}
+                  >
+                    ✕ 移除
+                  </button>
+                </div>
+                <img className="qr-image qr-preview" src={item.src} alt={`${item.label} QR Code`} width="180" height="180" />
+                <div className="qr-result-controls">
+                  <div className="qr-link-row">
+                    <code>{item.url}</code>
+                    <button type="button" onClick={() => copy(item)}>
+                      {copiedLabel === item.label ? '已複製' : '複製連結'}
+                    </button>
+                  </div>
+                  <div className="qr-result-actions">
+                    <button type="button" onClick={() => printSingle(item)}>列印 QR Code</button>
+                    <button type="button" onClick={() => download(item)}>下載 PNG</button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <p className="qr-note">
         列印只會輸出 QR Code 圖片與桌號標籤，不會印出網址；需要連結時請按「複製連結」。QR Code 固定導向正式網域，本機預覽也可掃描。

@@ -1,6 +1,6 @@
 import { supabase, rpc } from '../lib/supabase';
 import { readLocalOrders } from './orderService';
-import { PREP_MINUTES, MINUTES_PER_ORDER, estimateWaitMinutes } from './pickupSlots';
+import { PREP_MINUTES, MINUTES_PER_ORDER, estimateWaitMinutes, estimateWorkloadMinutes } from './pickupSlots';
 
 export { findNextAvailableSlot } from './pickupSlots';
 export { PREP_MINUTES, MINUTES_PER_ORDER };
@@ -33,9 +33,9 @@ function localSchedule() {
     ['pending', 'accepted', 'making'].includes(order.status)
   );
   const takeoutCount = active.filter(order => order.orderType === 'takeout').length;
-  const queueMinutes = active.length * MINUTES_PER_ORDER;
+  const estimatedMinutes = estimateWorkloadMinutes(active);
   const estimate = roundUpTo(
-    new Date(now.getTime() + (PREP_MINUTES + queueMinutes) * 60000),
+    new Date(now.getTime() + estimatedMinutes * 60000),
     5
   );
   const first = roundUpTo(new Date(now.getTime() + 30 * 60000), SLOT_MINUTES);
@@ -58,7 +58,7 @@ function localSchedule() {
 
   return {
     estimatedReadyAt: toHHMM(estimate),
-    estimatedMinutes: PREP_MINUTES + queueMinutes,
+    estimatedMinutes,
     queueCount: active.length,
     takeoutCount,
     dineInCount: active.length - takeoutCount,

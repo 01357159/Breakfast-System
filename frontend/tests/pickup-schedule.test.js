@@ -5,6 +5,27 @@ import { PGlite } from '@electric-sql/pglite';
 
 const items = JSON.stringify([{ id: 1, name: '蛋餅', price: 35, qty: 1 }]);
 const receiptFor = (n) => String(n % 10).repeat(64);
+const itemsWithQty = (qty) => JSON.stringify([{ id: 1, name: '蛋餅', price: 35, qty }]);
+const toMinutes = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+};
+// 取餐時間跨午夜時仍能比較先後。
+const minutesBetween = (from, to) => (toMinutes(to) - toMinutes(from) + 1440) % 1440;
+
+async function createDb() {
+  const db = new PGlite();
+  await db.exec(`create role anon; create role authenticated;
+    create schema auth;
+    create table auth.users (id uuid primary key);
+    create table auth.identities (user_id uuid, provider text);
+    create function auth.uid() returns uuid language sql as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;`);
+  await db.exec(await readFile(new URL('../../supabase/schema.sql', import.meta.url), 'utf8'));
+  await db.exec('reset role');
+  await db.exec('set role anon');
+  return db;
+}
 
 function uuid(n) {
   return `30000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -57,6 +78,42 @@ test('pickup schedule exposes slots and enforces slot capacity for scheduled ord
     const asap = await pickup(8, 'asap', '小華', '10:30');
     assert.equal(asap.pickupType, 'asap');
     assert.equal(asap.pickupRef, '小華');
-    assert.equal(asap.pickupTime, updated.estimatedReadyAt);
+    // 含自己這筆的備餐時間（qty 1 → 6 分），所以會比目前佇列預估晚。
+    assert.ok(minutesBetween(updated.estimatedReadyAt, asap.pickupTime) >= 6);
+  } finally { await db.close(); }
+});
+
+test('workload estimate: big order pickupTime is at least 15 minutes later than a small order', async () => {
+  const db = await createDb();
+  try {
+    const rpc = async (name, args = []) => (await db.query(
+      `select public.${name}(${args.map((_, i) => `$${i + 1}`).join(',')}) as data`, args)).rows[0].data;
+    const pickup = (n, qty) => rpc('submit_guest_order', [
+      uuid(n), receiptFor(n), '外帶', '10:30', itemsWithQty(qty), 'takeout', null, 'asap', null,
+    ]);
+
+    const small = await pickup(1, 2);
+    const big = await pickup(2, 60);
+    assert.ok(minutesBetween(small.pickupTime, big.pickupTime) >= 15);
+  } finally { await db.close(); }
+});
+
+test('workload estimate: queue_ahead estimatedMinutes grows with item quantities', async () => {
+  const db = await createDb();
+  try {
+    const rpc = async (name, args = []) => (await db.query(
+      `select public.${name}(${args.map((_, i) => `$${i + 1}`).join(',')}) as data`, args)).rows[0].data;
+    const pickup = (n, qty) => rpc('submit_guest_order', [
+      uuid(n), receiptFor(n), '外帶', '10:30', itemsWithQty(qty), 'takeout', null, 'asap', null,
+    ]);
+
+    assert.equal((await rpc('queue_ahead')).estimatedMinutes, 15);
+    await pickup(1, 2); // 5 + ceil(2/3) = 6
+    const afterSmall = (await rpc('queue_ahead')).estimatedMinutes;
+    assert.equal(afterSmall, 21);
+    await pickup(2, 60); // 5 + ceil(60/3) = 25
+    const afterBig = (await rpc('queue_ahead')).estimatedMinutes;
+    assert.equal(afterBig, 46);
+    assert.ok(afterBig - afterSmall >= 15);
   } finally { await db.close(); }
 });
