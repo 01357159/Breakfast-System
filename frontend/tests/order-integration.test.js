@@ -17,6 +17,7 @@ const contracts = {
   guest_orders: ['p_ids', 'p_receipts'],
   owner_orders: [],
   set_order_status: ['p_id', 'p_status'],
+  update_guest_order: ['p_id', 'p_receipt', 'p_items', 'p_note'],
   cancel_guest_order: ['p_id', 'p_receipt'],
 };
 
@@ -165,5 +166,40 @@ test('Guest and owner order lifecycle in isolated PostgreSQL', async t => {
       assert.equal(find(rows, second.orderId).status, 'cancelled');
       assert.equal(find(rows, first.orderId).status, 'accepted');
     }
+  });
+
+  await t.test('TC-API-11 pending edit keeps the same ID, time, number and receipt', async () => {
+    await asOwner(false);
+    const original = await api.placeOrder(order);
+    const before = api.readReceipts();
+    const start = calls.length;
+    const revised = await api.updateGuestOrder(original.orderId,
+      [{ ...order.items[0], qty: 3, note: '不加辣' }], '分開裝');
+    assert.deepEqual(calls.slice(start), ['update_guest_order']);
+    assert.deepEqual(api.readReceipts(), before);
+    const guest = find(await api.customerOrders('A-01'), original.orderId);
+    await asOwner(true);
+    const board = await api.ownerOrders();
+    assert.equal(board.length, 3);
+    for (const row of [revised, guest, find(board, original.orderId)]) {
+      for (const key of ['orderId', 'createdDate', 'createdAt', 'dailyNo', 'pickupTime', 'status']) {
+        assert.equal(row[key], original[key]);
+      }
+      assert.equal(row.totalPrice, 75);
+      assert.equal(row.items[0].qty, 3);
+      assert.equal(row.items[0].note, '不加辣');
+      assert.equal(row.orderNote, '分開裝');
+    }
+  });
+
+  await t.test('TC-API-12 reject edits after acceptance or without a saved receipt', async () => {
+    await asOwner(false);
+    await assert.rejects(api.updateGuestOrder(first.orderId, order.items, '不可覆寫'), /無法取消或修改/);
+    const unchanged = find(await api.customerOrders('A-01'), first.orderId);
+    assert.equal(unchanged.status, 'accepted');
+    assert.equal(unchanged.orderNote, order.orderNote);
+    const start = calls.length;
+    await assert.rejects(api.updateGuestOrder('missing', order.items, ''), /收據/);
+    assert.equal(calls.length, start);
   });
 });

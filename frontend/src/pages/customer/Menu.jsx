@@ -4,12 +4,13 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getMenu, MENU_CATEGORIES, COMBO_CATEGORY, isItemAvailable, isComboAvailable, prepareMenuItems, getMenuImageFallback, isPlaceholderImage } from '../../data/menuData';
 import { getRemoteMenu } from '../../data/menuService';
-import { buildRestoreCart, restoreCartTarget } from '../../data/orderHistory';
+import OrderEditor from './OrderEditor';
+import { lineProblem } from './orderEdit';
 import { submitCombinedOrders } from '../../data/guestCheckout';
 import { parseFlavorOptions, cartItemKey, parseCartItemKey, itemDisplayName, itemPriceWithOptions, findMenuItemByKey } from '../../data/menuOptions';
 import { buildCustomerQuery } from '../../data/customerNav';
 import CartModal from './CartModal';
-import { placeOrder, payGuestOrder, cancelGuestOrder, getActiveOrderCount, getQueueAhead, statusLabel, createOrderId } from '../../data/orderService';
+import { placeOrder, payGuestOrder, cancelGuestOrder, updateGuestOrder, getActiveOrderCount, getQueueAhead, statusLabel, createOrderId } from '../../data/orderService';
 import { fetchPickupSchedule, findNextAvailableSlot } from '../../data/pickupService';
 import { ORDER_TYPE, ORDER_MODE, TAKEOUT_SEAT, normalizeOrderType, normalizeMode, orderTypeLabel, isPaidOrder, shortOrderId, formatOrderNo } from '../../data/orderTypes';
 import { supabase, rpc } from '../../lib/supabase';
@@ -178,6 +179,8 @@ export default function Menu() {
 
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [editError, setEditError] = useState('');
   const [orderActionBusy, setOrderActionBusy] = useState(false);
   // 訂單隊伍過長提醒視窗
   const [isQueueWarningOpen, setIsQueueWarningOpen] = useState(false);
@@ -662,6 +665,13 @@ export default function Menu() {
   // flavour 為 / 或 正斜線分隔的選項字串（例如 "大／半糖／少冰"）
   const handlePickFlavor = (item, flavor) => {
     if (!item || !isItemAvailable(item)) return;
+    if (draft) {
+      const line = { id: item.id, name: itemDisplayName(item.name, flavor), qty: 1,
+        price: itemPriceWithOptions(item, flavor), note: pickerNote.trim() };
+      setDraft({ ...draft, items: [...draft.items, line] });
+      closePicker();
+      return;
+    }
     const flavorString = flavor || '';
     const key = cartItemKey(item.id, flavorString);
     handleIncrease(key);
@@ -821,59 +831,38 @@ export default function Menu() {
     }
   };
 
-  // 修改＝先取消原 pending 訂單，再把品項載回對應購物車，顧客調整後重新送出。
-  const handleModifyOrder = async (order) => {
-    if (orderActionBusy) return;
-    const restore = buildRestoreCart(order, menuItems);
-    const isSubOrder = restoreCartTarget(order, { isTakeout }) === 'sub';
-    const existingCart = isSubOrder ? takeoutSubOrderCart : cart;
-    const existingCount = Object.values(existingCart).reduce((sum, qty) => sum + (Number(qty) || 0), 0);
-    const confirmText = '將取消原訂單並把品項放回購物車，修改後請重新送出。'
-      + (existingCount > 0 ? `\n目前購物車已有 ${existingCount} 項，會一併保留（數量合併）。` : '');
-    if (!window.confirm(confirmText)) return;
-    setOrderActionBusy(true);
+  const handleModifyOrder = (order) => {
+    if (orderActionBusy || order.status !== 'pending') return;
     setOrderError('');
+    setEditError('');
+    setDraft({ ...order, items: order.items.map(item => ({ ...item })) });
+  };
+
+  const saveDraft = async () => {
+    if (orderActionBusy || !draft || !navigator.onLine) return;
+    setOrderActionBusy(true);
+    setEditError('');
     try {
-      await cancelGuestOrder(order.orderId);
+      const latest = prepareMenuItems(supabase ? await getRemoteMenu() : getMenu());
+      const issue = draft.items.map(line => lineProblem(line, latest)).find(Boolean);
+      if (issue) {
+        setMenuItems(latest);
+        setEditError(issue);
+        return;
+      }
+      await updateGuestOrder(draft.orderId, draft.items, draft.orderNote);
+      setDraft(null);
+      try {
+        await refreshOrders();
+      } catch {
+        setOrderError('已儲存修改，但未能更新畫面。請重新整理狀態。');
+      }
     } catch (error) {
-      setOrderError(error.message);
+      setEditError(error.code === 'P0001' || !supabase || error.message.includes('收據')
+        ? error.message : '無法確認更新結果，請先查看訂單狀態再重試。');
+    } finally {
       setOrderActionBusy(false);
-      return;
     }
-    const scope = isSubOrder ? 'sub' : 'main';
-    const mergedCart = { ...existingCart };
-    Object.entries(restore.cart).forEach(([key, qty]) => {
-      mergedCart[key] = Math.min(99, (Number(mergedCart[key]) || 0) + qty);
-    });
-    const targetKey = isSubOrder ? subStorageKey : storageKey;
-    try {
-      localStorage.setItem(targetKey, JSON.stringify(mergedCart));
-      localStorage.setItem(cartTimeKey(targetKey), String(Date.now()));
-    } catch { /* 儲存失敗時仍可從畫面狀態繼續修改 */ }
-    setItemNotes(prev => {
-      const next = { ...prev };
-      Object.entries(restore.itemNotes).forEach(([itemKey, note]) => {
-        next[`${scope}:${itemKey}`] = note;
-      });
-      return next;
-    });
-    if (restore.orderNote) {
-      setOrderNotes(prev => ({ ...prev, [scope]: restore.orderNote }));
-    }
-    if (isSubOrder) {
-      setTakeoutSubOrderCart(mergedCart);
-      setIsTakingOutSub(true);
-      // 重送外帶子單時仍保留原本的主單關聯
-      if (order.parentOrderId) setLastMainOrderId(prev => prev || order.parentOrderId);
-    } else {
-      setCart(mergedCart);
-    }
-    setIsStatusOpen(false);
-    if (restore.skipped.length > 0) {
-      window.alert(`以下品項已售完或下架，未放回購物車：${restore.skipped.join('、')}`);
-    }
-    try { await refreshOrders(); } catch (error) { console.error('更新訂單狀態失敗：', error); }
-    setOrderActionBusy(false);
   };
 
   const handleToggleFavorite = (id) => {
@@ -1233,7 +1222,11 @@ export default function Menu() {
 
   useEscapeKey(() => setPlacedOrder(null), Boolean(placedOrder));
   useEscapeKey(handleBackFromQueueWarning, isQueueWarningOpen);
-  useEscapeKey(() => setIsStatusOpen(false), isStatusOpen);
+  useEscapeKey(() => {
+    if (flavorPickerItem) closePicker();
+    else if (draft) setDraft(null);
+    else setIsStatusOpen(false);
+  }, isStatusOpen && !orderActionBusy);
 
   const activeOrder = myOrders.find(order => order.orderId === selectedOrderId) || myOrders[0] || null;
 
@@ -1604,7 +1597,7 @@ export default function Menu() {
                     disabled={!canAdd}
                     onClick={() => handlePickFlavor(item, flavorString)}
                   >
-                    加入購物車 ${pickerPrice}
+                    {draft ? '加入訂單' : '加入購物車'} ${pickerPrice}
                   </button>
                 </div>
               </div>
@@ -1784,7 +1777,13 @@ export default function Menu() {
       )}
 
       {/* 7. 訂單記錄面板 */}
-      {isStatusOpen && (
+      {isStatusOpen && draft && !flavorPickerItem && (
+        <OrderEditor draft={draft} setDraft={setDraft} menu={menuItems}
+          pending={myOrders.some(o => o.orderId === draft.orderId && o.status === 'pending')}
+          busy={orderActionBusy} offline={connection === 'offline'} error={editError}
+          onAdd={openPicker} onSave={saveDraft} onClose={() => setDraft(null)} />
+      )}
+      {isStatusOpen && !draft && (
         <div className="cart-modal-overlay" onClick={() => setIsStatusOpen(false)}>
           <div
             className="cart-modal-content order-status-modal"

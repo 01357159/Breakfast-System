@@ -108,6 +108,30 @@ export async function customerOrders(seat, pickupRef) {
     .filter(Boolean)
     .reverse();
 }
+// 只更新品項及備註，保留原單的編號、建立時間及取餐方式。
+export async function updateGuestOrder(orderId, items, note) {
+  const orderNote = note?.trim() || null;
+  if (!items.length || items.length > 100 || orderNote?.length > 100) throw new Error('請確認品項與備註');
+  const lines = items.map(({ id, name, price, qty, note }) => {
+    if (!Number.isInteger(qty) || qty < 1 || qty > 99 || !Number.isFinite(price) || price < 0 ||
+        price > 10000 || !name?.trim() || name.length > 100 || note?.length > 50) {
+      throw new Error('餐點資料無效');
+    }
+    return { id, name, price, qty, note: note?.trim() || null, subtotal: price * qty };
+  });
+  if (supabase) {
+    const receipt = readReceipts().find(r => r.id === orderId)?.receipt;
+    if (!receipt) throw new Error('找不到訂單收據，請使用原下單裝置修改。');
+    return rpc('update_guest_order', { p_id: orderId, p_receipt: receipt, p_items: lines, p_note: orderNote });
+  }
+  const orders = readLocalOrders();
+  const current = orders.find(order => order.orderId === orderId);
+  if (current?.status !== 'pending') throw new Error('訂單狀態已變更，無法修改。');
+  const updated = { ...current, items: lines, orderNote, totalPrice: lines.reduce((sum, it) => sum + it.subtotal, 0) };
+  writeLocalOrders(orders.map(order => order === current ? updated : order));
+  return updated;
+}
+
 // 僅 pending 訂單可取消；Supabase 以收據驗證，本機模式直接改 localStorage。
 export async function cancelGuestOrder(orderId) {
   if (!supabase) return cancelGuestOrderLocal({ orderId, storage: localStorage });

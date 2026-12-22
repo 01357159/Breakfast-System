@@ -464,7 +464,7 @@ flowchart LR
 
 - `public.cancel_guest_order(p_id, p_receipt)` 以訂單 ID＋收據雜湊定位，只接受 `pending` 訂單且必須是該收據本人；成功後將狀態改為 `cancelled`，不計入時段名額，與店家婉拒的 `rejected` 分開。
 - `public.update_guest_order(p_id, p_receipt, p_items, p_note)` 同樣只允許 `pending`，後端重新驗證每筆品項（含單品 note ≤50）並重算總額與整筆備註（≤100）；店家一接單進入 `accepted`／`making` 後即鎖定，顧客不能再取消或修改。
-- 目前前端的「修改」流程是 `orderService.cancelGuestOrder` 取消原單，再以 `orderHistory.buildRestoreCart` 把品項與備註載回購物車、由顧客調整後重新送出；`update_guest_order` RPC 已於 migration 提供，尚未接到此 UI 流程。
+- 「修改內容」使用獨立草稿。儲存時檢查最新菜單，再由 `orderService.updateGuestOrder` 以原收據呼叫 `update_guest_order`。放棄修改不送出請求，不影響購物車。
 
 **外帶取餐序號**
 

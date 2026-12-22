@@ -201,7 +201,7 @@ npm run preview
 
 - **Supabase Owner 設定**：Authentication → URL Configuration 由組織 Owner（`rayhanvin5@gmail.com`）設定 Site URL／Redirect URLs（`https://breakfast-system-red.vercel.app/**`），目前一般 Developer 無法改，為線上 Google 登入 blocker；`private.owners` 白名單已含 `01357159l@gmail.com`（另有 ericlin1010、raybelajarr、twjovan）。
 - **舊檔清理**：`pages/owner1/*` 舊假登入檔案尚未刪除（目前 `/admin`、`/admin/login` 等 `/admin/*` 已一律導向 `/admin/dashboard`，改走正式 Google 登入 gate）。
-- **後端強化**：`submit_guest_order` 改由伺服端依 `menuItemId` 定價（目前仍信任前端傳入價格，僅驗證範圍）、尖峰訂單佇列鎖；顧客「修改訂單」目前為取消原單後放回購物車重送，`update_guest_order` RPC 已存在但前端未接。
+- **後端強化**：`submit_guest_order` 改由伺服端依 `menuItemId` 定價（目前仍信任前端傳入價格，僅驗證範圍）、尖峰訂單佇列鎖；顧客可在「訂單記錄 → 修改內容」編輯待接單的餐點與備註，儲存時呼叫 `update_guest_order`，放棄修改不影響原訂單與購物車。
 - **非功能需求驗證**：NF-01 同時約 150 人壓力測試尚未驗證；NF-03／NF-04 在 Supabase 免費方案無自動備份，需人工定期備份並記錄日期；`private._bak_20261217_*` 備份表待確認移除。
 
 ---
@@ -229,7 +229,7 @@ npm run preview
 - 線上 Google 登入需 Supabase 組織 Owner 設定 Site URL／Redirect URLs；`private.owners` 白名單已含 `01357159l@gmail.com`（另有 ericlin1010、raybelajarr、twjovan），目前設定仍為線上 demo blocker。
 - `/admin/*` 已一律導向 `/admin/dashboard` 正式 Google 登入 gate；`pages/owner1/*` 舊假登入檔案尚未刪除，待清理。
 - 月度統計（MAN-03）、店家套餐建立／編輯（MAN-04）、QR 圖像產生／桌號管理（MAN-06）與店家批次操作皆已實作。
-- `submit_guest_order` 目前信任顧客端傳入價格（僅驗證範圍，未依 `menuItemId` 重新定價），後端定價與佇列鎖待強化（SDD 設計議題）；顧客「修改訂單」為取消原單後放回購物車重送，`update_guest_order` RPC 已存在但前端未接。
+- `submit_guest_order` 目前信任顧客端傳入價格（僅驗證範圍，未依 `menuItemId` 重新定價），後端定價與佇列鎖待強化（SDD 設計議題）；修改訂單使用原裝置的收據，不變更原訂單編號及取餐時間。
 - NF-01（尖峰約 150 人同時使用）尚未壓測；NF-03／NF-04 在 Supabase 免費方案無自動備份，需人工定期備份並記錄日期。
 - 背景分頁 `document.hidden` 時 5 秒輪詢暫停，狀態同步可能延遲至回到前景。
 - `private._bak_20261217_*` 為先前臨時備份表，確認正式備份無誤後再移除（需團隊確認）。
