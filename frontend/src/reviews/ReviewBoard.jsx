@@ -58,7 +58,7 @@ export default function ReviewBoard({ owner = false }) {
   const { likes, counts: likeCounts, toggle: toggleLike } = useLikes(
     reviews.map((review) => `review:${review.id}`),
   );
-  const customer = !!auth.user && !auth.isOwner && !auth.error;
+  const customer = auth.isCustomer && !auth.error;
 
   useEffect(() => {
     if (!auth.configured || auth.loading) return;
@@ -139,7 +139,7 @@ export default function ReviewBoard({ owner = false }) {
 
   const composeBlock = !owner && <section className="review-compose">
     <div className="review-compose-heading">
-      <div><h3>留下您的評價</h3><p>{auth.user ? composer.message : '點餐不需登入。餐點完成後，再使用 Google 登入分享心得。'}</p></div>
+      <div><h3>留下您的評價</h3><p>{auth.user ? composer.message : '點餐不需登入。餐點完成後，再登入分享心得。'}</p></div>
       {auth.user && <button type="button" className="review-write-button" onClick={startReview}>★ 撰寫評論</button>}
     </div>
     {auth.user && !customer && <p className="review-hint">{composer.message}</p>}
@@ -191,7 +191,7 @@ export default function ReviewBoard({ owner = false }) {
   return <section className={`review-board${owner ? ' review-board--owner' : ''}`} aria-label={owner ? '顧客評論管理' : '顧客評價'}>
     <header className="review-heading"><div><span className="review-eyebrow">每一份回饋，都讓早餐更好</span><h2>{owner ? '顧客評論管理' : '大家的早餐時光'}</h2></div>
       <button type="button" className="secondary" disabled={!auth.configured || loading} onClick={refresh}>重新整理</button></header>
-    {!auth.configured ? <div className="review-empty"><h3>評論服務準備中</h3><p>目前為本機展示模式，未連線雲端服務（Supabase 尚未設定），Google 登入與評論暫不開放；仍可直接點餐。</p></div> : <>
+    {!auth.configured ? <div className="review-empty"><h3>評論服務準備中</h3><p>目前為本機展示模式，未連線雲端服務，會員登入與評論暫不開放；仍可直接點餐。</p></div> : <>
       {!owner && <AuthControls />}
       {owner && <p className="review-hint">您可以回覆顧客，評論內容與星等由顧客自行管理。</p>}
       {auth.isOwner && !owner && <p className="review-hint">店家帳號可至後台回覆評論。</p>}

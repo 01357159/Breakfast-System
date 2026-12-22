@@ -25,6 +25,7 @@ import Order from './Order';
 import Menu from './Menu';
 import { editFields, prepareMenu } from './menuEditor';
 import QrCodes from './QrCodes';
+import AccountDirectory from './AccountDirectory';
 
 function persistMenu(items) {
   return supabase ? saveRemoteMenu(items) : saveMenu(items);
@@ -46,7 +47,7 @@ export default function OwnerApp() {
   }
   if (auth.loading || !auth.user || !auth.isOwner || auth.error) {
     return <main className="review-owner-gate"><h1>早餐店老闆後台</h1>
-      <p>{auth.loading ? '正在確認店家權限…' : auth.user ? '此帳號尚未取得店家權限，請聯絡管理員。' : '請使用授權的店家 Google 帳號登入。'}</p>
+      <p>{auth.loading ? '正在確認店家權限…' : auth.user ? '此帳號尚未取得店家權限，請聯絡管理員。' : '請使用已授權的店家帳號登入。'}</p>
       <AuthControls owner />
     </main>;
   }
@@ -302,7 +303,10 @@ function OwnerDashboard({ onLogout }) {
           onClick={() => setActiveTab('qrcodes')}>🔗 QR Code</button>
         <button type="button" className={activeTab === 'chart' ? 'active' : ''}
           onClick={() => setActiveTab('chart')}>📊 檢視月度報表</button>
+        {auth.isOwner && <button type="button" className={activeTab === 'accounts' ? 'active' : ''}
+          onClick={() => setActiveTab('accounts')}>帳號分類</button>}
       </nav>
+      {activeTab === 'accounts' && auth.isOwner && <AccountDirectory />}
       {activeTab === 'qrcodes' && <QrCodes />}
       {activeTab === 'reviews' && <section className="owner-panel"><ReviewBoard owner /></section>}
       {orderError && <p role="alert" className="review-error">{orderError}</p>}

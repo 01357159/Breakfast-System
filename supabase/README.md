@@ -17,28 +17,43 @@
 6. `20261218_guest_orders_batch.sql`
 7. `20261218_menu_storage.sql`
 8. `20261219_customer_features.sql`（付款狀態、跨裝置訂單紀錄、按讚計數與相關 RPC）
+9. 其餘檔案依檔名繼續套用，包含月度報表、每日單號與 `20261222_roles_and_accounts.sql`。
 
 ## 全新安裝 vs 既有環境
 
 * **全新專案**：直接執行 `schema.sql`，不需再跑 migrations。
 * **既有專案**：依上述順序執行 `migrations/` 全部 SQL。執行後確認 Storage 有 `menu-images` public bucket 與店家寫入 policy（`20261218_menu_storage.sql` 建立）。
-* 目前**線上 DB 已套用全部 migrations（含 `20261219_customer_features.sql`）**。
+* 請先核對線上資料庫的 migration 紀錄，再套用尚未執行的檔案。
 
-## Google Auth 與店家白名單
+## 登入方式與帳號角色
 
-* Authentication → Providers：啟用 Google。
+* Authentication → Providers：啟用 Email、Google、Facebook、GitHub。社群登入需在各平台建立 OAuth 應用程式，將 Supabase 顯示的 Callback URL 填入平台設定，再把 Client ID 和 Secret 填入 Supabase。
+* Facebook 在 Meta 開發者控制台設定 Facebook Login，確認應用程式可取得電子郵件並開放目標使用者登入。GitHub 在 Settings → Developer settings → OAuth Apps 建立應用程式，將 Supabase Callback URL 填入 Authorization callback URL。
 * Authentication → URL Configuration：
   * Site URL：`https://breakfast-system-red.vercel.app`
   * Redirect URLs：`https://breakfast-system-red.vercel.app/**`、`http://localhost:5173/**`
-* 店家白名單在 `private.owners`。先請該 Google 帳號登入一次（產生 `auth.users` 紀錄），再由 Organization Owner 執行：
+* 顧客可使用電子郵件密碼或上述社群登入。已登入且具備支援的登入身分時，預設為顧客。
+* 店家帳號由 `private.owners` 白名單決定。白名單以 `auth.users.id` 為準，適用所有登入方式。未支援的身分顯示為未分類。
+* 應用程式角色為 `customer`、`owner` 或 `unclassified`。Supabase 的資料庫角色 `authenticated` 供 API 使用，店家權限仍由白名單驗證。
+* 店家後台的「帳號分類」可依角色及登入方式篩選。具有多種身分的帳號會顯示所有已連結方式。
+* 如需在 SQL Editor 查看分類，可執行下列查詢。
 
 ```sql
-insert into private.owners(user_id)
-select id from auth.users where email='your-owner@example.com'
+select u.id, u.email, private.role_for_user(u.id) as role,
+  array(select i.provider from auth.identities i where i.user_id = u.id order by i.provider) as providers
+from auth.users u
+order by u.created_at desc;
+```
+
+* 授予店家權限前，請先讓可信任的帳號登入並核對其 ID。由有資料庫管理權限的人員在 SQL Editor 執行，將範例 UUID 換成已核對的 ID。
+
+```sql
+insert into private.owners(user_id) values ('00000000-0000-4000-8000-000000000000')
 on conflict do nothing;
 ```
 
-> 以上設定需 Owner 權限；一般 Developer 無法修改 URL Configuration 或白名單。
+* 撤銷店家權限時，由管理員在 SQL Editor 刪除對應的 `private.owners` 紀錄。
+* Email 註冊建議啟用信箱驗證，並設定正式寄信服務。PKCE 驗證與重設連結請在發起操作的瀏覽器開啟。
 
 ## 備份與資料保留（NF-03 / NF-04）
 

@@ -36,7 +36,7 @@ export default function CustomerOrderProvider({ children }) {
   const urlTakeout = normalizeMode(searchParams.get('mode'), urlType) === ORDER_MODE.TAKEOUT;
   const seat = urlTakeout ? TAKEOUT_SEAT : (searchParams.get('seat') || 'A-00');
   const pickupRef = pickupRefOverride ?? (searchParams.get('ref') || '');
-  const canUseAccount = Boolean(supabase && auth?.user && !auth?.isOwner && !auth?.error);
+  const canUseAccount = Boolean(supabase && auth?.isCustomer && !auth?.error);
 
   const fetchMergedOrders = useCallback(async () => {
     const fromReceipts = await customerOrders(seat, urlTakeout ? (pickupRef || undefined) : undefined);

@@ -4,6 +4,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'rea
 import CustomerApp from './pages/customer/CustomerApp.jsx';
 import OwnerApp from './pages/owner/OwnerApp.jsx';
 import AuthProvider from './auth/AuthProvider.jsx';
+import AuthPage from './auth/AuthPage.jsx';
 
 // 桌邊碼短網址：/t/A-01 → 內用並鎖定桌號
 function TableRedirect() {
@@ -17,6 +18,9 @@ function App() {
     
     <AuthProvider><Router>
       <Routes>        
+        <Route path="/login" element={<AuthPage mode="signin" />} />
+        <Route path="/signup" element={<AuthPage mode="signup" />} />
+        <Route path="/forgot-password" element={<AuthPage mode="forgot" />} />
         {/* ================= 1. 根目錄預設導向 ================= */}
         {/* 依照妳的需求，預設進來可以先導向顧客端 (掃 QR code 情境) */}
         <Route path="/" element={<Navigate to="/customer" replace />} />

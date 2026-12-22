@@ -1,0 +1,23 @@
+.account-directory {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.account-directory h2 { margin: 0; }
+.account-directory p { color: var(--ink-soft); }
+.account-filters, .account-pagination { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.account-filters label { display: grid; gap: 4px; font-weight: 600; }
+.account-directory select, .account-directory button {
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  background: var(--surface-raised);
+}
+.account-directory button:disabled { opacity: 0.5; }
+.account-table-wrap { overflow-x: auto; }
+.account-directory table { width: 100%; border-collapse: collapse; text-align: left; }
+.account-directory th, .account-directory td { padding: 10px; border-bottom: 1px solid var(--line); }
+.account-directory th { background: var(--surface-warm); }
+.account-pagination { margin-top: 16px; align-items: center; }

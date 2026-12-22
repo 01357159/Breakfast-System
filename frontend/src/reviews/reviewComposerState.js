@@ -1,6 +1,6 @@
 export function getReviewComposerState({ user, isOwner, authError, orders = [] }) {
   if (!user) {
-    return { canWrite: false, defaultOrderId: '', available: [], message: '請先使用 Google 登入。' };
+    return { canWrite: false, defaultOrderId: '', available: [], message: '請先登入顧客帳號。' };
   }
   if (authError) {
     return { canWrite: false, defaultOrderId: '', available: [], message: `無法確認帳號權限：${authError}` };

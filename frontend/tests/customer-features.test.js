@@ -110,10 +110,10 @@ test('schema and migration provide account orders, payment status and like count
     assert.deepEqual(await rpc('my_orders'), []);
 
     await asUser('authenticated', noGoogle);
-    await assert.rejects(() => rpc('my_orders'), /請使用顧客 Google 帳號登入/);
+    await assert.rejects(() => rpc('my_orders'), /請先使用顧客帳號登入/);
 
     await asUser('authenticated', owner);
-    await assert.rejects(() => rpc('my_orders'), /請使用顧客 Google 帳號登入/);
+    await assert.rejects(() => rpc('my_orders'), /請先使用顧客帳號登入/);
     await rpc('set_payment_status', [order1, 'PAID']);
     await assert.rejects(() => rpc('set_payment_status', [order1, 'DONE']), /付款狀態無效/);
     await assert.rejects(() => rpc('set_payment_status', [uuid(99), 'PAID']), /找不到訂單/);
