@@ -321,6 +321,36 @@ begin
   return private.order_json(o);
 end;
 $$;
+create function private.pay_guest_order(p_id uuid,p_receipt text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare o private.orders; next_no text;
+begin
+  if p_id is null or p_receipt is null or p_receipt !~ '^[a-f0-9]{64}$' then
+    raise exception '訂單資料無效';
+  end if;
+  select * into o from private.orders where id = p_id
+    and receipt_hash = encode(sha256(convert_to(p_receipt,'UTF8')),'hex')
+    for update;
+  if not found then raise exception '找不到訂單或收據無效'; end if;
+  if o.status in ('cancelled','rejected') then raise exception '訂單已無法付款'; end if;
+  if o.status = 'pending' then
+    -- 比照 private.set_order_status：當天外帶已有取餐序號數量 +1，補 3 位。
+    if o.order_type = 'takeout' and o.pickup_no is null then
+      select lpad((count(*) + 1)::text, 3, '0') into next_no
+        from private.orders
+        where order_type = 'takeout' and pickup_no is not null
+          and (created_at at time zone 'Asia/Taipei')::date = (now() at time zone 'Asia/Taipei')::date;
+    end if;
+    update private.orders
+      set status = 'accepted', payment_status = 'PAID',
+          pickup_no = coalesce(next_no, pickup_no)
+      where id = p_id returning * into o;
+  else
+    update private.orders set payment_status = 'PAID' where id = p_id returning * into o;
+  end if;
+  return private.order_json(o);
+end;
+$$;
 create function private.update_guest_order(
   p_id uuid, p_receipt text, p_items jsonb, p_note text default null
 ) returns jsonb
@@ -546,6 +576,7 @@ create function public.owner_orders() returns jsonb language sql stable security
 create function public.set_order_status(p_id uuid,p_status text) returns void language sql security invoker set search_path='' as $$ select private.set_order_status(p_id,p_status); $$;
 create function public.claim_order(p_id uuid,p_receipt text) returns void language sql security invoker set search_path='' as $$ select private.claim_order(p_id,p_receipt); $$;
 create function public.cancel_guest_order(p_id uuid,p_receipt text) returns jsonb language sql security invoker set search_path='' as $$ select private.cancel_guest_order(p_id,p_receipt); $$;
+create function public.pay_guest_order(p_id uuid,p_receipt text) returns jsonb language sql security invoker set search_path='' as $$ select private.pay_guest_order(p_id,p_receipt); $$;
 create function public.update_guest_order(p_id uuid,p_receipt text,p_items jsonb,p_note text default null) returns jsonb language sql security invoker set search_path='' as $$ select private.update_guest_order(p_id,p_receipt,p_items,p_note); $$;
 create function public.my_review_orders() returns jsonb language sql stable security invoker set search_path='' as $$ select private.my_review_orders(); $$;
 create function public.list_reviews() returns jsonb language sql stable security invoker set search_path='' as $$ select private.list_reviews(); $$;
@@ -566,14 +597,14 @@ begin
   for f in select p.oid::regprocedure as signature from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname in ('public','private') and p.proname in (
       'is_owner','submit_guest_order','guest_order','guest_orders','owner_orders','set_order_status','claim_order',
-      'cancel_guest_order','update_guest_order','get_menu','save_menu',
+      'cancel_guest_order','pay_guest_order','update_guest_order','get_menu','save_menu',
       'my_review_orders','list_reviews','save_review','delete_review','reply_review','pickup_schedule',
       'queue_ahead','active_order_count','takeout_queue_ahead',
       'my_orders','set_payment_status','toggle_like','like_counts')
   loop
     execute format('revoke all on function %s from public, anon, authenticated',f.signature);
     execute format('grant execute on function %s to authenticated',f.signature);
-    if split_part(f.signature::text,'(',1) ~ '(submit_guest_order|guest_orders|guest_order|cancel_guest_order|update_guest_order|list_reviews|pickup_schedule|queue_ahead|active_order_count|takeout_queue_ahead|get_menu|toggle_like|like_counts)$' then
+    if split_part(f.signature::text,'(',1) ~ '(submit_guest_order|guest_orders|guest_order|cancel_guest_order|pay_guest_order|update_guest_order|list_reviews|pickup_schedule|queue_ahead|active_order_count|takeout_queue_ahead|get_menu|toggle_like|like_counts)$' then
       execute format('grant execute on function %s to anon',f.signature);
     end if;
   end loop;

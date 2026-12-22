@@ -24,6 +24,26 @@ export function nextPrintableOrder(orders, queue) {
   return { order: null, queue: remaining };
 }
 
+// 店家端自動列印：找出「新出現且已接受／製作中」的訂單。
+// 首次載入（seenIds 為 null）只記下現有訂單不印，避免重新整理把舊單全印出來；
+// 其餘新 id（含 pending）都加進 seen，店家自己接受的 pending 單不會重複印。
+const AUTO_PRINT_STATUSES = new Set(['accepted', 'making']);
+
+export function takeNewAcceptedOrders(seenIds, orders) {
+  const list = orders || [];
+  if (seenIds == null) {
+    return { ids: [], seen: new Set(list.map((order) => order.orderId).filter(Boolean)) };
+  }
+  const seen = new Set(seenIds);
+  const ids = [];
+  list.forEach((order) => {
+    if (!order?.orderId || seen.has(order.orderId)) return;
+    seen.add(order.orderId);
+    if (AUTO_PRINT_STATUSES.has(order.status)) ids.push(order.orderId);
+  });
+  return { ids, seen };
+}
+
 // 收款成功後若訂單仍是 pending（等待接單）就自動接受；成功回傳 true 表示要排入自動列印。
 // 自動接受失敗（丟錯或回 false）不影響已完成的收款，訂單留在 pending 讓店家手動接受。
 export async function autoAcceptAfterPayment(order, updateStatus) {

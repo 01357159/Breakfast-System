@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoAcceptAfterPayment, nextPrintableOrder } from '../src/pages/owner/autoPrint.js';
+import { autoAcceptAfterPayment, nextPrintableOrder, takeNewAcceptedOrders } from '../src/pages/owner/autoPrint.js';
 
 const order = (orderId, status, extra = {}) => ({ orderId, status, ...extra });
 
@@ -64,6 +64,40 @@ test('nextPrintableOrder: 跳過 pending 前的失聯 id 後停在 pending', () 
   const result = nextPrintableOrder(orders, ['gone', 'o2', 'o3']);
   assert.equal(result.order, null);
   assert.deepEqual(result.queue, ['o2', 'o3']);
+});
+
+test('takeNewAcceptedOrders: 初次載入只記錄現有訂單，不列印舊單', () => {
+  const orders = [order('o1', 'accepted'), order('o2', 'pending'), order('o3', 'making')];
+  const result = takeNewAcceptedOrders(null, orders);
+  assert.deepEqual(result.ids, []);
+  assert.deepEqual([...result.seen].sort(), ['o1', 'o2', 'o3']);
+});
+
+test('takeNewAcceptedOrders: 之後新出現的 accepted／making 訂單會列印', () => {
+  const first = takeNewAcceptedOrders(null, [order('o1', 'accepted')]);
+  const result = takeNewAcceptedOrders(first.seen, [
+    order('o1', 'accepted'),
+    order('o2', 'accepted'),
+    order('o3', 'making'),
+  ]);
+  assert.deepEqual(result.ids, ['o2', 'o3']);
+  assert.deepEqual([...result.seen].sort(), ['o1', 'o2', 'o3']);
+});
+
+test('takeNewAcceptedOrders: 已看過的訂單不重複列印', () => {
+  const seen = new Set(['o1']);
+  const result = takeNewAcceptedOrders(seen, [order('o1', 'accepted'), order('o1', 'making')]);
+  assert.deepEqual(result.ids, []);
+  assert.deepEqual([...result.seen], ['o1']);
+});
+
+test('takeNewAcceptedOrders: 新出現的 pending 訂單不印，但記入 seen 避免之後重複', () => {
+  const first = takeNewAcceptedOrders(null, []);
+  const second = takeNewAcceptedOrders(first.seen, [order('o2', 'pending')]);
+  assert.deepEqual(second.ids, []);
+  assert.equal(second.seen.has('o2'), true);
+  const third = takeNewAcceptedOrders(second.seen, [order('o2', 'accepted')]);
+  assert.deepEqual(third.ids, []);
 });
 
 test('autoAcceptAfterPayment: pending 訂單呼叫 accepted，成功回傳 true 以觸發自動列印', async () => {

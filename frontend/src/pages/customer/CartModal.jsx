@@ -42,6 +42,7 @@ export default function CartModal({
 }) {
   const [showAllSlots, setShowAllSlots] = useState(false);
   const [step, setStep] = useState('cart');
+  const [paymentMethod, setPaymentMethod] = useState('counter');
   const entries = Object.entries(cart).filter(([key]) =>
     Boolean(findMenuItemByKey(menuItems, key))
   );
@@ -86,7 +87,7 @@ export default function CartModal({
 
   const handleConfirmCheckout = () => {
     if (busy || timeMissing) return;
-    onCheckout({ pickupType, pickupTime, pickupRef });
+    onCheckout({ pickupType, pickupTime, pickupRef, paymentMethod });
   };
 
   const handlePickSlot = (slot) => {
@@ -371,7 +372,37 @@ export default function CartModal({
             <div className="cart-checkout-sticky">
               {hasUnavailable && <p role="alert" className="cart-modal-error">請先移除已售完或下架的品項。</p>}
               {!hasUnavailable && error && <p role="alert" className="cart-modal-error">{error}</p>}
-              <p className="cart-payment-note">付款方式：現場付款（到櫃台結帳）</p>
+              {(isTakeout || isSubOrder) ? (
+                <div className="cart-payment-method">
+                  <div className="cart-payment-options" role="radiogroup" aria-label="付款方式">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={paymentMethod === 'counter'}
+                      className={`cart-payment-option${paymentMethod === 'counter' ? ' active' : ''}`}
+                      disabled={busy}
+                      onClick={() => setPaymentMethod('counter')}
+                    >
+                      現場付款（到櫃台結帳）
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={paymentMethod === 'online'}
+                      className={`cart-payment-option${paymentMethod === 'online' ? ' active' : ''}`}
+                      disabled={busy}
+                      onClick={() => setPaymentMethod('online')}
+                    >
+                      線上付款（模擬）
+                    </button>
+                  </div>
+                  {paymentMethod === 'online' && (
+                    <p className="cart-payment-hint">模擬付款：送出後直接標記已付款並接受訂單（展示用，不會真的扣款）</p>
+                  )}
+                </div>
+              ) : (
+                <p className="cart-payment-note">付款方式：現場付款（到櫃台結帳）</p>
+              )}
               <div className="cart-step-actions">
                 <button
                   type="button"

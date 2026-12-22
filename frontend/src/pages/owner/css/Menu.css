@@ -88,11 +88,13 @@
   transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.owner-page .menu-form-actions button:hover,
-.owner-page .menu-admin-actions button:hover {
-  background: var(--brand-soft, #ffe8d4);
-  border-color: var(--brand, #d9480f);
-  color: var(--brand-ink, #8c2f0a);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-form-actions button:hover,
+  .owner-page .menu-admin-actions button:hover {
+    background: var(--brand-soft, #ffe8d4);
+    border-color: var(--brand, #d9480f);
+    color: var(--brand-ink, #8c2f0a);
+  }
 }
 
 .owner-page .menu-form-actions button:focus-visible,
@@ -110,11 +112,13 @@
   box-shadow: 0 2px 6px rgba(185, 58, 11, 0.22);
 }
 
-.owner-page .menu-form-actions button[type="submit"]:hover,
-.owner-page .menu-admin-actions .menu-action-edit:hover {
-  background: #9d310a;
-  border-color: #9d310a;
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-form-actions button[type="submit"]:hover,
+  .owner-page .menu-admin-actions .menu-action-edit:hover {
+    background: #9d310a;
+    border-color: #9d310a;
+    color: #ffffff;
+  }
 }
 
 .owner-page .menu-form-actions button[type="button"] {
@@ -123,10 +127,12 @@
   color: var(--ink, #2a211b);
 }
 
-.owner-page .menu-form-actions button[type="button"]:hover {
-  background: var(--brand-soft, #ffe8d4);
-  border-color: var(--brand, #d9480f);
-  color: var(--brand-ink, #8c2f0a);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-form-actions button[type="button"]:hover {
+    background: var(--brand-soft, #ffe8d4);
+    border-color: var(--brand, #d9480f);
+    color: var(--brand-ink, #8c2f0a);
+  }
 }
 
 /* 今日售完／恢復供應：琥珀色提示 */
@@ -136,10 +142,12 @@
   color: #7a4a06;
 }
 
-.owner-page .menu-admin-actions .menu-action-soldout:hover {
-  border-color: #c7921a;
-  background: #fde8a3;
-  color: #6b4a05;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-admin-actions .menu-action-soldout:hover {
+    border-color: #c7921a;
+    background: #fde8a3;
+    color: #6b4a05;
+  }
 }
 
 .owner-page .menu-admin-list {
@@ -160,9 +168,11 @@
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.owner-page .menu-admin-item:hover {
-  border-color: var(--line-strong, #d9c7ae);
-  box-shadow: var(--shadow-sm, 0 1px 2px rgba(74, 47, 24, 0.08));
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-admin-item:hover {
+    border-color: var(--line-strong, #d9c7ae);
+    box-shadow: var(--shadow-sm, 0 1px 2px rgba(74, 47, 24, 0.08));
+  }
 }
 
 .owner-page .menu-admin-info {
@@ -254,9 +264,11 @@
   transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.owner-page .menu-image-field label.menu-image-upload-button:hover {
-  background: #9d310a;
-  border-color: #9d310a;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-image-field label.menu-image-upload-button:hover {
+    background: #9d310a;
+    border-color: #9d310a;
+  }
 }
 
 .owner-page .menu-image-input:focus-visible + .menu-image-upload-button {
@@ -303,9 +315,11 @@
   transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.owner-page .menu-image-preview button:hover {
-  background: #a61e1e;
-  border-color: #a61e1e;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-image-preview button:hover {
+    background: #a61e1e;
+    border-color: #a61e1e;
+  }
 }
 
 .owner-page .menu-image-preview button:focus-visible {
@@ -435,10 +449,12 @@
   transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
-.owner-page .option-groups-field button:hover {
-  background: var(--brand-soft, #ffe8d4);
-  border-color: var(--brand, #d9480f);
-  color: var(--brand-ink, #8c2f0a);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .option-groups-field button:hover {
+    background: var(--brand-soft, #ffe8d4);
+    border-color: var(--brand, #d9480f);
+    color: var(--brand-ink, #8c2f0a);
+  }
 }
 
 .owner-page .option-groups-field button:focus-visible {
@@ -452,10 +468,12 @@
   color: #7a4a06;
 }
 
-.owner-page .option-groups-field .option-delete-btn:hover {
-  border-color: var(--danger, #c92a2a);
-  background: var(--danger-soft, #fdecec);
-  color: var(--danger, #c92a2a);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .option-groups-field .option-delete-btn:hover {
+    border-color: var(--danger, #c92a2a);
+    background: var(--danger-soft, #fdecec);
+    color: var(--danger, #c92a2a);
+  }
 }
 
 .owner-page .option-group-card {

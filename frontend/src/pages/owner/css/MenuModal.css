@@ -64,9 +64,11 @@
   transition: background-color 0.18s ease, color 0.18s ease;
 }
 
-.owner-page .menu-modal-close:hover {
-  background: var(--brand-soft, #ffe8d4);
-  color: var(--brand-ink, #8c2f0a);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-modal-close:hover {
+    background: var(--brand-soft, #ffe8d4);
+    color: var(--brand-ink, #8c2f0a);
+  }
 }
 
 .owner-page .menu-modal-close:focus-visible {
@@ -136,10 +138,12 @@
   transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
-.owner-page .menu-modal-actions button:hover {
-  background: var(--brand-soft, #ffe8d4);
-  border-color: var(--brand, #d9480f);
-  color: var(--brand-ink, #8c2f0a);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-modal-actions button:hover {
+    background: var(--brand-soft, #ffe8d4);
+    border-color: var(--brand, #d9480f);
+    color: var(--brand-ink, #8c2f0a);
+  }
 }
 
 .owner-page .menu-modal-actions button[type="submit"] {
@@ -149,10 +153,12 @@
   box-shadow: 0 2px 6px rgba(185, 58, 11, 0.22);
 }
 
-.owner-page .menu-modal-actions button[type="submit"]:hover {
-  background: #9d310a;
-  border-color: #9d310a;
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-modal-actions button[type="submit"]:hover {
+    background: #9d310a;
+    border-color: #9d310a;
+    color: #ffffff;
+  }
 }
 
 .owner-page .menu-modal-actions button:focus-visible {
@@ -212,9 +218,11 @@
   transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.owner-page .menu-modal-image-field label.menu-modal-image-upload-button:hover {
-  background: #9d310a;
-  border-color: #9d310a;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-modal-image-field label.menu-modal-image-upload-button:hover {
+    background: #9d310a;
+    border-color: #9d310a;
+  }
 }
 
 .owner-page .menu-modal-image-input:focus-visible + .menu-modal-image-upload-button {
@@ -256,9 +264,11 @@
   transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.owner-page .menu-modal-image-preview button:hover {
-  background: #a61e1e;
-  border-color: #a61e1e;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .menu-modal-image-preview button:hover {
+    background: #a61e1e;
+    border-color: #a61e1e;
+  }
 }
 
 .owner-page .menu-modal-image-preview button:focus-visible {

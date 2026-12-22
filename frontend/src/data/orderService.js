@@ -116,6 +116,28 @@ export async function cancelGuestOrder(orderId) {
   return rpc('cancel_guest_order', { p_id: orderId, p_receipt: receipt });
 }
 
+// 顧客端線上付款（模擬）：標記已付款；pending 直接接受，外帶補取餐序號。
+export async function payGuestOrder(orderId) {
+  if (!supabase) {
+    let updated = null;
+    writeLocalOrders(readLocalOrders().map((order) => {
+      if (order.orderId !== orderId) return order;
+      const next = { ...order, paymentStatus: 'PAID' };
+      if (order.status === 'pending') next.status = 'accepted';
+      if (normalizeOrderType(order.orderType) === 'takeout' && !order.pickupNo) {
+        next.pickupNo = nextPickupNo();
+      }
+      updated = next;
+      return next;
+    }));
+    if (!updated) throw new Error('找不到訂單');
+    return updated;
+  }
+  const receipt = readReceipts().find(r => r.id === orderId)?.receipt;
+  if (!receipt) throw new Error('找不到訂單收據，無法付款');
+  return rpc('pay_guest_order', { p_id: orderId, p_receipt: receipt });
+}
+
 export const ownerOrders = () => supabase ? rpc('owner_orders') : Promise.resolve(readLocalOrders());
 
 // 已登入顧客的跨裝置訂單紀錄（本機模式沒有帳號資料，回傳空陣列）。

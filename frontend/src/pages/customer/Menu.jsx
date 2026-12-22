@@ -7,7 +7,7 @@ import { submitCombinedOrders } from '../../data/guestCheckout';
 import { parseFlavorOptions, cartItemKey, parseCartItemKey, itemDisplayName, itemPriceWithOptions, findMenuItemByKey } from '../../data/menuOptions';
 import { buildCustomerQuery } from '../../data/customerNav';
 import CartModal from './CartModal';
-import { placeOrder, cancelGuestOrder, getActiveOrderCount, getQueueAhead, statusLabel, createOrderId } from '../../data/orderService';
+import { placeOrder, payGuestOrder, cancelGuestOrder, getActiveOrderCount, getQueueAhead, statusLabel, createOrderId } from '../../data/orderService';
 import { fetchPickupSchedule, findNextAvailableSlot } from '../../data/pickupService';
 import { ORDER_TYPE, ORDER_MODE, TAKEOUT_SEAT, normalizeOrderType, normalizeMode, orderTypeLabel, isPaidOrder, shortOrderId, formatOrderNo } from '../../data/orderTypes';
 import { supabase, rpc } from '../../lib/supabase';
@@ -957,7 +957,7 @@ export default function Menu() {
   };
 
   // 結帳：送出前重新向後端確認時段仍有效，再建立訂單。
-  const handleCheckout = async ({ pickupType: selectedType, skipQueueCheck = false, combine = false } = {}) => {
+  const handleCheckout = async ({ pickupType: selectedType, skipQueueCheck = false, combine = false, paymentMethod = 'counter' } = {}) => {
     if (checkoutBusy) return;
     // 送出是 user gesture：順勢解鎖提示音，若尚未決定通知權限也一併詢問。
     requestNotification();
@@ -992,7 +992,7 @@ export default function Menu() {
         const activeCount = await getActiveOrderCount();
 
         if (activeCount >= 10) {
-          setPendingCheckout({ pickupType: selectedType, combine: shouldCombine });
+          setPendingCheckout({ pickupType: selectedType, combine: shouldCombine, paymentMethod });
           setIsQueueWarningOpen(true);
           setRecommendedSlot(null);
           setCheckoutBusy(false);
@@ -1062,6 +1062,7 @@ export default function Menu() {
       }
       let submitted;
       let submittedSub = null;
+      let onlinePayError = '';
 
       if (combined) {
         // 一起結帳：外帶子單獨立成一筆並指向內用主單；
@@ -1117,6 +1118,15 @@ export default function Menu() {
         }
       }
 
+      // 外帶線上付款（模擬）：送出後直接標記已付款＋已接受；失敗保留原訂單（未付款）。
+      if (checkoutMode === ORDER_MODE.TAKEOUT && paymentMethod === 'online') {
+        try {
+          submitted = await payGuestOrder(submitted.orderId);
+        } catch (error) {
+          onlinePayError = '線上付款失敗：' + error.message;
+        }
+      }
+
       // API 確認成功後才重置，送出失敗時顧客的購物車會完整保留。
       // 主單（內用或純外帶）一定清空；一起結帳的外帶子單成功後才清空。
       if (!isTakingOutSub) setCart({});
@@ -1130,7 +1140,7 @@ export default function Menu() {
       // 送出成功才清空該張單的備註；失敗時保留在畫面讓顧客重試
       if (!isTakingOutSub) clearScopeNotes('main');
       if (isTakingOutSub || combined) clearScopeNotes('sub');
-      setOrderError('');
+      setOrderError(onlinePayError);
       setPendingCheckout(null);
       setIsQueueWarningOpen(false);
       setQueueInfo(null);
@@ -1626,6 +1636,7 @@ export default function Menu() {
             <div className="order-success-icon" aria-hidden="true">🎉</div>
             <h3 id="order-success-title">訂單已送出！</h3>
             <p className="order-success-sub">店家接單後即可在「訂單記錄」查看製作進度</p>
+            {orderError && <p role="alert" className="order-status-error">{orderError}</p>}
 
             <dl className="order-success-list">
               <div><dt>取餐方式</dt><dd>{orderTypeLabel(placedOrder.orderType)}</dd></div>

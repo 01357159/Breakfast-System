@@ -68,8 +68,10 @@
   color: #fff8f0;
 }
 
-.owner-page .owner-header .review-auth button:hover:not(:disabled) {
-  background: rgba(255, 248, 240, 0.24);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .owner-header .review-auth button:hover:not(:disabled) {
+    background: rgba(255, 248, 240, 0.24);
+  }
 }
 
 .owner-page .owner-header .review-auth button:focus-visible {
@@ -97,10 +99,12 @@
   transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.owner-page .owner-tabs button:hover {
-  background: var(--brand-soft, #ffe8d4);
-  border-color: var(--brand, #d9480f);
-  color: var(--brand-ink, #8c2f0a);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .owner-tabs button:hover {
+    background: var(--brand-soft, #ffe8d4);
+    border-color: var(--brand, #d9480f);
+    color: var(--brand-ink, #8c2f0a);
+  }
 }
 
 .owner-page .owner-tabs button.active {
@@ -152,10 +156,12 @@
   transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
-.owner-page .owner-panel-heading button:hover {
-  background: var(--brand-soft, #ffe8d4);
-  border-color: var(--brand, #d9480f);
-  color: var(--brand-ink, #8c2f0a);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .owner-panel-heading button:hover {
+    background: var(--brand-soft, #ffe8d4);
+    border-color: var(--brand, #d9480f);
+    color: var(--brand-ink, #8c2f0a);
+  }
 }
 
 .owner-page .owner-panel-heading button:focus-visible {
@@ -195,9 +201,11 @@
   overflow-wrap: anywhere;
 }
 
-.owner-page .order-card:hover {
-  border-color: var(--line-strong, #d9c7ae);
-  box-shadow: var(--shadow-md, 0 6px 20px rgba(74, 47, 24, 0.10));
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .order-card:hover {
+    border-color: var(--line-strong, #d9c7ae);
+    box-shadow: var(--shadow-md, 0 6px 20px rgba(74, 47, 24, 0.10));
+  }
 }
 
 .owner-page .order-card h3 {
@@ -281,10 +289,12 @@
   transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
-.owner-page .owner-order-filters button:hover {
-  background: var(--brand-soft, #ffe8d4);
-  border-color: var(--brand, #d9480f);
-  color: var(--brand-ink, #8c2f0a);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .owner-order-filters button:hover {
+    background: var(--brand-soft, #ffe8d4);
+    border-color: var(--brand, #d9480f);
+    color: var(--brand-ink, #8c2f0a);
+  }
 }
 
 .owner-page .owner-order-filters button.active {
@@ -338,10 +348,12 @@
   transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.owner-page .order-actions button:hover:not(:disabled) {
-  background: var(--brand-soft, #ffe8d4);
-  border-color: var(--brand, #d9480f);
-  color: var(--brand-ink, #8c2f0a);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .order-actions button:hover:not(:disabled) {
+    background: var(--brand-soft, #ffe8d4);
+    border-color: var(--brand, #d9480f);
+    color: var(--brand-ink, #8c2f0a);
+  }
 }
 
 .owner-page .order-actions button:focus-visible {
@@ -361,10 +373,12 @@
   box-shadow: 0 2px 6px rgba(185, 58, 11, 0.22);
 }
 
-.owner-page .order-actions .accept-button:hover:not(:disabled) {
-  background: #9d310a;
-  border-color: #9d310a;
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .order-actions .accept-button:hover:not(:disabled) {
+    background: #9d310a;
+    border-color: #9d310a;
+    color: #ffffff;
+  }
 }
 
 .owner-page .order-actions .complete-button {
@@ -374,10 +388,12 @@
   box-shadow: 0 2px 6px rgba(47, 125, 79, 0.22);
 }
 
-.owner-page .order-actions .complete-button:hover:not(:disabled) {
-  background: #256540;
-  border-color: #256540;
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .order-actions .complete-button:hover:not(:disabled) {
+    background: #256540;
+    border-color: #256540;
+    color: #ffffff;
+  }
 }
 
 .owner-page .order-actions .reject-button {
@@ -386,10 +402,12 @@
   color: #ffffff;
 }
 
-.owner-page .order-actions .reject-button:hover:not(:disabled) {
-  background: #a61e1e;
-  border-color: #a61e1e;
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .order-actions .reject-button:hover:not(:disabled) {
+    background: #a61e1e;
+    border-color: #a61e1e;
+    color: #ffffff;
+  }
 }
 
 .owner-page .empty-message {
@@ -494,10 +512,12 @@
   transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.owner-page .qr-link-row button:hover,
-.owner-page .qr-table-card .qr-copy-btn:hover {
-  background: #9d310a;
-  border-color: #9d310a;
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .qr-link-row button:hover,
+  .owner-page .qr-table-card .qr-copy-btn:hover {
+    background: #9d310a;
+    border-color: #9d310a;
+  }
 }
 
 .owner-page .qr-table-card .qr-print-btn {
@@ -537,9 +557,11 @@
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.owner-page .qr-table-card:hover {
-  border-color: var(--line-strong, #d9c7ae);
-  box-shadow: var(--shadow-md, 0 6px 20px rgba(74, 47, 24, 0.10));
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .qr-table-card:hover {
+    border-color: var(--line-strong, #d9c7ae);
+    box-shadow: var(--shadow-md, 0 6px 20px rgba(74, 47, 24, 0.10));
+  }
 }
 
 .owner-page .qr-table-card strong {
@@ -716,9 +738,11 @@
   transition: background-color 0.18s ease;
 }
 
-.owner-demo-form button:hover,
-.owner-logout-button:hover {
-  background: #9d310a;
+@media (hover: hover) and (pointer: fine) {
+  .owner-demo-form button:hover,
+  .owner-logout-button:hover {
+    background: #9d310a;
+  }
 }
 
 .owner-logout-button {
@@ -732,8 +756,10 @@
   color: #fff8f0;
 }
 
-.owner-page .owner-header .owner-logout-button:hover {
-  background: rgba(255, 248, 240, 0.24);
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .owner-header .owner-logout-button:hover {
+    background: rgba(255, 248, 240, 0.24);
+  }
 }
 
 .owner-demo-form button:disabled,

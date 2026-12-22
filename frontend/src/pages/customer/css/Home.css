@@ -173,9 +173,11 @@
   transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
 }
 
-.home-start-btn:hover {
-  background: linear-gradient(135deg, var(--brand-strong) 0%, var(--brand-ink) 100%);
-  box-shadow: 0 8px 20px rgba(217, 72, 15, 0.34);
+@media (hover: hover) and (pointer: fine) {
+  .home-start-btn:hover {
+    background: linear-gradient(135deg, var(--brand-strong) 0%, var(--brand-ink) 100%);
+    box-shadow: 0 8px 20px rgba(217, 72, 15, 0.34);
+  }
 }
 
 .home-start-btn:active {
@@ -202,8 +204,10 @@
   transition: all 0.2s;
 }
 
-.home-user-login-btn:hover {
-  background-color: var(--surface-warm);
+@media (hover: hover) and (pointer: fine) {
+  .home-user-login-btn:hover {
+    background-color: var(--surface-warm);
+  }
 }
 
 .home-reviews-btn {
@@ -221,9 +225,11 @@
   transition: background-color 0.2s, border-color 0.2s;
 }
 
-.home-reviews-btn:hover {
-  background: var(--brand-soft);
-  border-color: var(--brand);
+@media (hover: hover) and (pointer: fine) {
+  .home-reviews-btn:hover {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+  }
 }
 
 .home-admin-btn {
@@ -240,9 +246,11 @@
   transition: background-color 0.2s, color 0.2s;
 }
 
-.home-admin-btn:hover {
-  background-color: var(--surface-warm);
-  color: var(--ink-soft);
+@media (hover: hover) and (pointer: fine) {
+  .home-admin-btn:hover {
+    background-color: var(--surface-warm);
+    color: var(--ink-soft);
+  }
 }
 
 /* ==========================================================
@@ -272,8 +280,10 @@
   transition: border-color 0.2s, background-color 0.2s, transform 0.1s, box-shadow 0.2s;
 }
 
-.home-mode-card:hover {
-  border-color: var(--line-strong);
+@media (hover: hover) and (pointer: fine) {
+  .home-mode-card:hover {
+    border-color: var(--line-strong);
+  }
 }
 
 .home-mode-card:active {
@@ -363,9 +373,11 @@
   box-shadow: var(--shadow-sm);
 }
 
-.review-auth.compact button:hover:not(:disabled) {
-  background-color: var(--brand-soft);
-  border-color: var(--brand);
+@media (hover: hover) and (pointer: fine) {
+  .review-auth.compact button:hover:not(:disabled) {
+    background-color: var(--brand-soft);
+    border-color: var(--brand);
+  }
 }
 
 .review-auth.compact button:disabled {
@@ -379,9 +391,11 @@
   border-color: var(--brand);
 }
 
-.review-auth.compact button.auth-signup-btn:hover:not(:disabled) {
-  background-color: var(--brand-strong);
-  border-color: var(--brand-strong);
+@media (hover: hover) and (pointer: fine) {
+  .review-auth.compact button.auth-signup-btn:hover:not(:disabled) {
+    background-color: var(--brand-strong);
+    border-color: var(--brand-strong);
+  }
 }
 
 @media screen and (max-width: 420px) {
@@ -478,8 +492,10 @@
   transition: background-color 0.2s;
 }
 
-.home-reorder-btn:hover {
-  background-color: var(--surface-warm);
+@media (hover: hover) and (pointer: fine) {
+  .home-reorder-btn:hover {
+    background-color: var(--surface-warm);
+  }
 }
 
 /* ==========================================================

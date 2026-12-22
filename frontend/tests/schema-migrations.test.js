@@ -45,6 +45,7 @@ test('migrations apply in filename order on top of schema, are rerunnable, and e
       'public.get_menu()',
       'public.save_menu(jsonb)',
       'public.cancel_guest_order(uuid,text)',
+      'public.pay_guest_order(uuid,text)',
       'public.update_guest_order(uuid,text,jsonb,text)',
       'public.submit_guest_order(uuid,text,text,text,jsonb,text,text,text,text,uuid,text)',
     ]) {
@@ -121,6 +122,35 @@ test('migrations apply in filename order on top of schema, are rerunnable, and e
     await db.query("select set_config('request.jwt.claim.sub', '', false)");
     await db.exec('set role authenticated');
     await assert.rejects(() => rpc('save_menu', [items]), /需要店家權限/);
+  } finally {
+    await db.close();
+  }
+});
+
+test('pay_guest_order marks paid, accepts pending takeout with pickup no, rejects cancelled', async () => {
+  const db = await createBaseDb();
+  try {
+    await db.exec(await readFile(schemaUrl, 'utf8'));
+    await db.exec('reset role');
+    await db.exec('set role anon');
+    const rpc = async (name, args = []) => (await db.query(
+      `select public.${name}(${args.map((_, i) => `$${i + 1}`).join(',')}) as data`, args)).rows[0].data;
+    const receipt = 'c'.repeat(64);
+    const items = JSON.stringify([{ id: 101, name: '蛋餅', price: 25, qty: 1 }]);
+    await rpc('submit_guest_order', [uuid(21), receipt, '外帶', '10:30', items, 'takeout', null, 'asap']);
+    const paid = await rpc('pay_guest_order', [uuid(21), receipt]);
+    assert.equal(paid.status, 'accepted');
+    assert.equal(paid.paymentStatus, 'PAID');
+    assert.equal(paid.pickupNo, '001');
+    // 已接受的訂單再次付款只更新付款狀態，取餐序號不變
+    const again = await rpc('pay_guest_order', [uuid(21), receipt]);
+    assert.equal(again.status, 'accepted');
+    assert.equal(again.pickupNo, '001');
+    // 已取消訂單不能再付款；收據錯誤找不到訂單
+    await rpc('submit_guest_order', [uuid(22), receipt, 'A-01', '10:30', items, 'dine-in', null, 'asap']);
+    await rpc('cancel_guest_order', [uuid(22), receipt]);
+    await assert.rejects(() => rpc('pay_guest_order', [uuid(22), receipt]), /訂單已無法付款/);
+    await assert.rejects(() => rpc('pay_guest_order', [uuid(21), 'f'.repeat(64)]), /找不到訂單或收據無效/);
   } finally {
     await db.close();
   }

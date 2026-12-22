@@ -121,9 +121,11 @@
   transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
 }
 
-.login-container .login-btn:hover {
-  background: #9d310a;
-  box-shadow: 0 6px 16px rgba(185, 58, 11, 0.28);
+@media (hover: hover) and (pointer: fine) {
+  .login-container .login-btn:hover {
+    background: #9d310a;
+    box-shadow: 0 6px 16px rgba(185, 58, 11, 0.28);
+  }
 }
 
 .login-container .login-btn:active {

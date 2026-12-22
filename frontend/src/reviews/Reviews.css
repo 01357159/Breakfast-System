@@ -66,9 +66,11 @@
   text-decoration: none;
 }
 
-.review-navigation a:hover {
-  color: var(--brand-strong);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .review-navigation a:hover {
+    color: var(--brand-strong);
+    text-decoration: underline;
+  }
 }
 
 .review-eyebrow {
@@ -92,9 +94,11 @@
   transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
-.review-board button:hover:not(:disabled),
-.review-auth button:hover:not(:disabled) {
-  background: var(--brand-strong);
+@media (hover: hover) and (pointer: fine) {
+  .review-board button:hover:not(:disabled),
+  .review-auth button:hover:not(:disabled) {
+    background: var(--brand-strong);
+  }
 }
 
 .review-board button.secondary {
@@ -103,9 +107,11 @@
   border-color: var(--line-strong);
 }
 
-.review-board button.secondary:hover:not(:disabled) {
-  background: var(--surface-warm);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .review-board button.secondary:hover:not(:disabled) {
+    background: var(--surface-warm);
+    color: var(--ink);
+  }
 }
 
 .review-board button.danger {
@@ -114,8 +120,10 @@
   border-color: var(--danger-soft);
 }
 
-.review-board button.danger:hover:not(:disabled) {
-  background: #fbdcdc;
+@media (hover: hover) and (pointer: fine) {
+  .review-board button.danger:hover:not(:disabled) {
+    background: #fbdcdc;
+  }
 }
 
 .review-board button:disabled,
@@ -161,9 +169,11 @@
   border-color: var(--line-strong);
 }
 
-.review-auth button.auth-signin-btn:hover:not(:disabled) {
-  background: var(--surface-warm);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .review-auth button.auth-signin-btn:hover:not(:disabled) {
+    background: var(--surface-warm);
+    color: var(--ink);
+  }
 }
 
 .review-auth button.auth-signup-btn {
@@ -171,8 +181,10 @@
   color: #ffffff;
 }
 
-.review-auth button.auth-signup-btn:hover:not(:disabled) {
-  background: var(--brand-strong);
+@media (hover: hover) and (pointer: fine) {
+  .review-auth button.auth-signup-btn:hover:not(:disabled) {
+    background: var(--brand-strong);
+  }
 }
 
 .review-auth .auth-signup-hint {
@@ -548,9 +560,11 @@
   box-shadow: none;
 }
 
-.review-board button.review-like-btn:hover:not(:disabled) {
-  background: var(--bg);
-  border-color: var(--line-strong);
+@media (hover: hover) and (pointer: fine) {
+  .review-board button.review-like-btn:hover:not(:disabled) {
+    background: var(--bg);
+    border-color: var(--line-strong);
+  }
 }
 
 .review-board button.review-like-btn.liked {

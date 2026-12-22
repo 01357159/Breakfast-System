@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { formatOrderNo, isPaidOrder, normalizeOrderType, shortOrderId } from '../../data/orderTypes';
 import { setOrderStatus } from '../../data/orderService';
 import { runBatchStatusUpdate } from './batchOrderStatus';
-import { autoAcceptAfterPayment, nextPrintableOrder } from './autoPrint';
+import { autoAcceptAfterPayment, nextPrintableOrder, takeNewAcceptedOrders } from './autoPrint';
 import { sortOrdersForTab } from './orderSort';
+import { applyPosKeypad } from './posKeypad';
 import './css/Order.css';
 
 const BATCH_ACTIONS = [
@@ -36,6 +37,24 @@ const PAYMENT_METHODS = [
 // 常見紙鈔面額，僅作為找零捷徑
 const QUICK_BILLS = [100, 500, 1000, 2000];
 
+// 螢幕數字鍵盤：3 欄 × 4 列
+const POS_KEYPAD_ROWS = [
+  ['7', '8', '9'],
+  ['4', '5', '6'],
+  ['1', '2', '3'],
+  ['00', '0', 'backspace'],
+];
+
+function keypadLabel(key) {
+  return key === 'backspace' ? '⌫' : key;
+}
+
+function keypadAriaLabel(key) {
+  if (key === 'backspace') return '刪除最後一位';
+  if (key === '00') return '輸入 00';
+  return `輸入 ${key}`;
+}
+
 // 相容新舊欄位：mode（DINE_IN/TAKEOUT）、orderType（dine-in/takeout）與舊底線寫法。
 function orderTypeOf(order) {
   const raw = order.mode || order.orderType;
@@ -55,7 +74,6 @@ function formatSyncTime(value) {
 function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
   const [method, setMethod] = useState('cash');
   const [received, setReceived] = useState('');
-  const cashInputRef = useRef(null);
   const total = Number(order.totalPrice || 0);
   const cashValue = received === '' ? (total === 0 ? 0 : NaN) : Number(received);
   const cashValid = Number.isFinite(cashValue) && cashValue >= total;
@@ -65,13 +83,7 @@ function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
   const methodLabel = PAYMENT_METHODS.find((item) => item.id === method)?.label || method;
   const quickAmounts = [total, ...QUICK_BILLS.filter((bill) => bill > total)].slice(0, 4);
 
-  // 現金收款時自動聚焦，讓手機／平板直接跳出數字鍵盤；完成頁不搶 focus。
-  useEffect(() => {
-    if (method === 'cash' && phase !== 'done' && !submitting) {
-      cashInputRef.current?.focus();
-    }
-  }, [method, phase, submitting]);
-
+  // 不自動 focus 實收金額，避免手機系統鍵盤彈出蓋住螢幕數字鍵盤。
   if (phase === 'done') {
     return (
       <section className="owner-panel payment-page">
@@ -173,18 +185,45 @@ function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
           <label htmlFor="payment-cash-received">實收金額（NT$）</label>
           <input
             id="payment-cash-received"
-            ref={cashInputRef}
-            type="number"
-            min="0"
-            step="1"
+            type="text"
             inputMode="numeric"
             pattern="[0-9]*"
-            enterKeyHint="done"
+            autoComplete="off"
+            maxLength={7}
             value={received}
             disabled={submitting}
             placeholder={total > 0 ? `至少 ${total}` : '0'}
-            onChange={(event) => setReceived(event.target.value)}
+            onChange={(event) => setReceived(event.target.value.replace(/\D/g, '').slice(0, 7))}
           />
+          <div className="pos-keypad-box">
+            <div className="pos-keypad-toolbar">
+              <button
+                type="button"
+                className="pos-keypad-clear"
+                disabled={submitting}
+                aria-label="清除實收金額"
+                onClick={() => setReceived((value) => applyPosKeypad(value, 'clear'))}
+              >
+                清除
+              </button>
+            </div>
+            <div className="pos-keypad" role="group" aria-label="螢幕數字鍵盤">
+              {POS_KEYPAD_ROWS.map((row) =>
+                row.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`pos-keypad-key${key === 'backspace' ? ' pos-keypad-backspace' : ''}`}
+                    disabled={submitting}
+                    aria-label={keypadAriaLabel(key)}
+                    onClick={() => setReceived((value) => applyPosKeypad(value, key))}
+                  >
+                    {keypadLabel(key)}
+                  </button>
+                )),
+              )}
+            </div>
+          </div>
           <div className="payment-quick-amounts">
             {quickAmounts.map((amount) => (
               <button
@@ -258,6 +297,7 @@ export default function Order({
   const [batchMessage, setBatchMessage] = useState('');
   const [printQueue, setPrintQueue] = useState([]);
   const printingRef = useRef(false);
+  const seenOrderIdsRef = useRef(null);
   const safeTypeFilter = typeFilter || 'all';
 
   const payingOrder = payingOrderId
@@ -308,7 +348,7 @@ export default function Order({
     setPrintOrder(order);
   }
 
-  function enqueueAutoPrint(...orderIds) {
+  const enqueueAutoPrint = useCallback((...orderIds) => {
     if (orderIds.length === 0) return;
     setPrintQueue((previous) => {
       const next = [...previous];
@@ -317,7 +357,14 @@ export default function Order({
       });
       return next;
     });
-  }
+  }, []);
+
+  // 顧客線上付款後訂單一出現就已接受，不會經過店家接受／收款流程，這裡補排自動列印。
+  useEffect(() => {
+    const { ids, seen } = takeNewAcceptedOrders(seenOrderIdsRef.current, orders);
+    seenOrderIdsRef.current = seen;
+    if (ids.length > 0) enqueueAutoPrint(...ids);
+  }, [orders, enqueueAutoPrint]);
 
   async function handleAcceptOrder(order) {
     const ok = await updateStatus(order.orderId, 'accepted');
@@ -366,7 +413,7 @@ export default function Order({
       : order.status === tabId
   );
 
-  // 先依取餐方式篩選，分頁計數與列表都以此為準
+  // 先依取餐方式篩選出目前列表要顯示的訂單範圍
   const typeOrders = safeTypeFilter === 'all'
     ? orders
     : orders.filter((order) => orderTypeOf(order) === safeTypeFilter);
@@ -377,9 +424,9 @@ export default function Order({
     activeOrderTab,
   );
 
-  // 計算各分頁的訂單數量
+  // 分頁數量永遠以全部訂單計算，不隨取餐方式篩選變動
   function getOrderCount(status) {
-    return typeOrders.filter((order) => matchesTab(order, status)).length;
+    return orders.filter((order) => matchesTab(order, status)).length;
   }
 
   // 只在目前分頁的訂單範圍內選取，切換分頁或篩選時清空

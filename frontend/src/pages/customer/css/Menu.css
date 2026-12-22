@@ -71,10 +71,12 @@
   transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 }
 
-.menu-back-btn:hover {
-  background-color: var(--brand-soft);
-  border-color: var(--brand);
-  color: var(--brand-ink);
+@media (hover: hover) and (pointer: fine) {
+  .menu-back-btn:hover {
+    background-color: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--brand-ink);
+  }
 }
 
 .menu-mode-tag {
@@ -127,10 +129,12 @@
   transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.1s;
 }
 
-.menu-status-check-btn:hover:not(:disabled) {
-  background: var(--brand-soft);
-  border-color: var(--brand);
-  color: var(--brand-ink);
+@media (hover: hover) and (pointer: fine) {
+  .menu-status-check-btn:hover:not(:disabled) {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--brand-ink);
+  }
 }
 
 .menu-status-check-btn:active {
@@ -193,10 +197,12 @@
   transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 }
 
-.menu-tab-chip:hover {
-  background-color: var(--brand-soft);
-  color: var(--brand-ink);
-  border-color: var(--brand);
+@media (hover: hover) and (pointer: fine) {
+  .menu-tab-chip:hover {
+    background-color: var(--brand-soft);
+    color: var(--brand-ink);
+    border-color: var(--brand);
+  }
 }
 
 .menu-tab-chip.active {
@@ -214,11 +220,18 @@
   font-weight: 700;
 }
 
-.menu-tab-chip.menu-fav-tab:hover,
 .menu-tab-chip.menu-fav-tab.active {
   background-color: var(--amber);
   border-color: var(--amber);
   color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu-tab-chip.menu-fav-tab:hover {
+    background-color: var(--amber);
+    border-color: var(--amber);
+    color: #ffffff;
+  }
 }
 
 /* 搜尋列 */
@@ -275,9 +288,11 @@
   cursor: pointer;
 }
 
-.menu-search-clear:hover {
-  background-color: var(--brand-soft);
-  color: var(--brand-ink);
+@media (hover: hover) and (pointer: fine) {
+  .menu-search-clear:hover {
+    background-color: var(--brand-soft);
+    color: var(--brand-ink);
+  }
 }
 
 .menu-empty-message {
@@ -514,9 +529,11 @@
   transition: background-color 0.15s, color 0.15s;
 }
 
-.menu-plus-btn:hover {
-  background-color: var(--brand);
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .menu-plus-btn:hover {
+    background-color: var(--brand);
+    color: #ffffff;
+  }
 }
 
 .menu-counter-control {
@@ -545,9 +562,11 @@
   transition: background-color 0.15s, color 0.15s;
 }
 
-.counter-btn:hover {
-  background-color: var(--brand);
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .counter-btn:hover {
+    background-color: var(--brand);
+    color: #ffffff;
+  }
 }
 
 .counter-num {
@@ -629,8 +648,10 @@
   transition: background-color 0.2s;
 }
 
-.menu-footer-bar:hover .menu-checkout-btn {
-  background: rgba(255, 255, 255, 0.3);
+@media (hover: hover) and (pointer: fine) {
+  .menu-footer-bar:hover .menu-checkout-btn {
+    background: rgba(255, 255, 255, 0.3);
+  }
 }
 
 /* ==========================================================
@@ -786,8 +807,10 @@
   transition: background-color 0.15s;
 }
 
-.order-action-btn:hover:not(:disabled) {
-  background-color: var(--surface-warm);
+@media (hover: hover) and (pointer: fine) {
+  .order-action-btn:hover:not(:disabled) {
+    background-color: var(--surface-warm);
+  }
 }
 
 .order-action-btn.danger {
@@ -796,8 +819,10 @@
   color: var(--danger);
 }
 
-.order-action-btn.danger:hover:not(:disabled) {
-  background-color: #fbdcdc;
+@media (hover: hover) and (pointer: fine) {
+  .order-action-btn.danger:hover:not(:disabled) {
+    background-color: #fbdcdc;
+  }
 }
 
 .order-action-btn:disabled {
@@ -887,8 +912,10 @@
   transition: background-color 0.15s;
 }
 
-.order-success-secondary:hover {
-  background-color: var(--surface-warm);
+@media (hover: hover) and (pointer: fine) {
+  .order-success-secondary:hover {
+    background-color: var(--surface-warm);
+  }
 }
 
 /* 叫號顯示 */
@@ -948,8 +975,10 @@
   color: var(--ink-soft);
 }
 
-.queue-back-btn:hover {
-  background-color: var(--surface-warm);
+@media (hover: hover) and (pointer: fine) {
+  .queue-back-btn:hover {
+    background-color: var(--surface-warm);
+  }
 }
 
 .queue-confirm-btn {
@@ -957,8 +986,10 @@
   color: white;
 }
 
-.queue-confirm-btn:hover {
-  opacity: 0.92;
+@media (hover: hover) and (pointer: fine) {
+  .queue-confirm-btn:hover {
+    opacity: 0.92;
+  }
 }
 
 .queue-confirm-btn:disabled {
@@ -997,8 +1028,10 @@
   cursor: pointer;
 }
 
-.menu-sub-order-bar button:hover {
-  background: var(--brand-strong);
+@media (hover: hover) and (pointer: fine) {
+  .menu-sub-order-bar button:hover {
+    background: var(--brand-strong);
+  }
 }
 
 .order-status-parent {
@@ -1069,9 +1102,11 @@
   transition: background-color 0.15s, border-color 0.15s;
 }
 
-.menu-like-btn:hover {
-  border-color: var(--line-strong);
-  background-color: var(--bg);
+@media (hover: hover) and (pointer: fine) {
+  .menu-like-btn:hover {
+    border-color: var(--line-strong);
+    background-color: var(--bg);
+  }
 }
 
 .menu-like-btn.liked {
@@ -1099,11 +1134,18 @@
   transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.menu-fav-btn:hover,
 .menu-fav-btn.favorited {
   color: var(--amber);
   border-color: var(--amber-soft);
   background-color: var(--amber-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu-fav-btn:hover {
+    color: var(--amber);
+    border-color: var(--amber-soft);
+    background-color: var(--amber-soft);
+  }
 }
 
 .menu-fav-btn:focus-visible {
@@ -1191,8 +1233,10 @@
   cursor: pointer;
 }
 
-.queue-suggest-btn:hover {
-  background-color: var(--brand-strong);
+@media (hover: hover) and (pointer: fine) {
+  .queue-suggest-btn:hover {
+    background-color: var(--brand-strong);
+  }
 }
 
 /* ==========================================================
@@ -1261,10 +1305,12 @@
   cursor: not-allowed;
 }
 
-.menu-plus-btn.soldout:hover,
-.menu-plus-btn:disabled:hover {
-  background-color: var(--line);
-  color: var(--muted);
+@media (hover: hover) and (pointer: fine) {
+  .menu-plus-btn.soldout:hover,
+  .menu-plus-btn:disabled:hover {
+    background-color: var(--line);
+    color: var(--muted);
+  }
 }
 
 .order-item-note {
@@ -1346,10 +1392,12 @@
   transition: border-color 0.15s, background-color 0.15s;
 }
 
-.flavor-option-btn:hover {
-  border-color: var(--brand);
-  background-color: var(--brand-soft);
-  color: var(--brand-ink);
+@media (hover: hover) and (pointer: fine) {
+  .flavor-option-btn:hover {
+    border-color: var(--brand);
+    background-color: var(--brand-soft);
+    color: var(--brand-ink);
+  }
 }
 
 .flavor-option-btn.selected {
