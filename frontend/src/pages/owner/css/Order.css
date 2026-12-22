@@ -14,6 +14,15 @@
   color: var(--ink, #2a211b);
 }
 
+/* 訂單數為全部歷史資料，與月度報表的「本月」區隔 */
+.owner-page .owner-panel-heading h2 .owner-heading-note {
+  margin-left: 8px;
+  color: var(--ink-soft, #5c5046);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .owner-page .owner-panel-heading button {
   min-height: 44px;
   padding: 10px 16px;
@@ -79,7 +88,7 @@
   }
 }
 
-/* 訂單列表：手機單欄，桌機 ≥900px 兩欄、≥1400px 三欄 */
+/* 訂單列表：手機與看板欄內單欄；桌機清單檢視（.order-list-view）≥960px 兩欄、≥1400px 三欄 */
 .owner-page .order-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -95,16 +104,114 @@
   margin-bottom: 0;
 }
 
-@media (min-width: 900px) {
-  .owner-page .order-list {
+@media (min-width: 960px) {
+  .owner-page .order-list.order-list-view {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1400px) {
-  .owner-page .order-list {
+  .owner-page .order-list.order-list-view {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* 桌機雙欄看板：左新訂單（pending）、右製作中（accepted/making） */
+.owner-page .order-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.owner-page .order-board-column {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line, #eadfce);
+  border-top: 4px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface, #fffdf9);
+}
+
+.owner-page .order-board-column-pending {
+  border-top-color: var(--brand, #d9480f);
+}
+
+.owner-page .order-board-column-preparing {
+  border-top-color: var(--green, #2f7d4f);
+}
+
+.owner-page .order-board-column-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line, #eadfce);
+}
+
+.owner-page .order-board-column-heading h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink, #2a211b);
+}
+
+.owner-page .order-board-count {
+  flex: 0 0 auto;
+  color: var(--ink-soft, #5c5046);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.owner-page .order-board .empty-message {
+  padding: 24px 12px;
+}
+
+.owner-page .order-board .batch-bar {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.owner-page .order-board .batch-actions {
+  width: 100%;
+  margin-left: 0;
+}
+
+.owner-page .order-board .batch-actions button {
+  flex: 1 1 auto;
+}
+
+/* 次要分頁檢視的「回到看板」按鈕 */
+.owner-page .order-list-back-row {
+  margin-bottom: 16px;
+}
+
+.owner-page .order-back-button {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--brand-strong, #b93a0b);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--brand-soft, #ffe8d4);
+  color: var(--brand-ink, #8c2f0a);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .owner-page .order-back-button:hover {
+    background: var(--brand-strong, #b93a0b);
+    border-color: var(--brand-strong, #b93a0b);
+    color: #ffffff;
+  }
+}
+
+.owner-page .order-back-button:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
 }
 
 .owner-page .order-card h3 {
@@ -134,28 +241,56 @@
   font-size: 14px;
 }
 
+/* 品項列：左側名稱可換行，右側金額不拆行 */
+.owner-page .order-items p.order-item-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.owner-page .order-item-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.owner-page .order-item-price {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .owner-page .order-total {
   font-weight: 700;
   font-size: 15px;
   color: var(--brand-ink, #8c2f0a);
 }
 
-.owner-page .order-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.owner-page .order-card .order-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
   margin-top: 14px;
 }
 
+/* 奇數顆按鈕（例如 3 顆）最後一顆跨兩欄，避免孤兒掉行 */
+.owner-page .order-actions button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .owner-page .order-actions button {
+  min-width: 0;
   min-height: 44px;
-  padding: 10px 18px;
+  padding: 10px 12px;
   border: 1px solid var(--line-strong, #d9c7ae);
   border-radius: var(--radius-sm, 8px);
   background: var(--surface-raised, #ffffff);
   color: var(--ink, #2a211b);
   font: inherit;
+  font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
@@ -273,10 +408,15 @@
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
-/* 桌機 ≥900px 時縮小內距與字級，避免狀態分頁或篩選溢出 */
+/* 桌機 ≥900px 時縮小內距與字級，分頁與篩選維持同一列不折行 */
 @media (min-width: 900px) {
   .owner-page .owner-order-filter-bar {
-    gap: 8px 16px;
+    gap: 8px 12px;
+  }
+
+  .owner-page .owner-order-filter-bar .owner-order-status-tabs {
+    flex-wrap: nowrap;
+    gap: 6px;
   }
 
   .owner-page .owner-order-filter-bar .owner-order-filters {
@@ -286,23 +426,54 @@
 
   .owner-page .owner-order-filter-bar .owner-order-status-tabs button,
   .owner-page .owner-order-filter-bar .owner-order-filters button {
-    padding: 8px 12px;
+    padding: 8px 10px;
     font-size: 14px;
     white-space: nowrap;
   }
 }
 
-/* 窄螢幕：兩欄改上下堆疊，各自一列、靠左對齊 */
-@media (max-width: 700px) {
+/* 平板以下：兩欄改上下堆疊，各自一列、靠左對齊，按鈕先縮一級 */
+@media (max-width: 899px) {
   .owner-page .owner-order-filter-bar {
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 8px;
+  }
+
+  .owner-page .owner-order-filter-bar .owner-order-status-tabs,
+  .owner-page .owner-order-filter-bar .owner-order-filters {
+    gap: 6px;
   }
 
   .owner-page .owner-order-filter-bar .owner-order-filters {
     justify-content: flex-start;
     padding-left: 0;
     border-left: 0;
+  }
+
+  .owner-page .owner-order-filter-bar .owner-order-status-tabs button,
+  .owner-page .owner-order-filter-bar .owner-order-filters button {
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
+
+/* 手機：縮小狀態分頁與篩選 chip，5 個分頁盡量 2 行內、篩選 1 行，點擊高度仍 ≥36px */
+@media (max-width: 600px) {
+  .owner-page .owner-order-filter-bar {
+    gap: 8px;
+    margin-top: 4px;
+    margin-bottom: 16px;
+  }
+
+  .owner-page .owner-order-filter-bar .owner-order-status-tabs button,
+  .owner-page .owner-order-filter-bar .owner-order-filters button {
+    min-height: 36px;
+    padding: 6px 7px;
+    font-size: 13px;
+    line-height: 1.3;
+    white-space: nowrap;
   }
 }
 
@@ -735,6 +906,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .owner-page .order-card,
+  .owner-page .order-back-button,
   .owner-order-status-tabs button,
   .owner-page .payment-method-chip,
   .owner-page .payment-quick-button,

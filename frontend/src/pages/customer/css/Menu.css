@@ -177,10 +177,18 @@
   box-sizing: border-box;
   scrollbar-width: none;
   user-select: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 
 .menu-tabs-horizontal::-webkit-scrollbar {
   display: none;
+}
+
+/* 已捲到最右（或無溢出）時取消右緣淡出，避免最後一顆 chip 被淡掉 */
+.menu-tabs-horizontal.tabs-end {
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .menu-tab-chip {
@@ -240,7 +248,7 @@
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 10px 16px 0;
+  padding: 10px 16px 8px;
   background-color: var(--surface);
   flex-shrink: 0;
 }
@@ -269,13 +277,13 @@
 }
 
 .menu-search-input:focus-visible {
-  outline: 3px solid var(--brand);
-  outline-offset: 2px;
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
 }
 
 .menu-search-clear {
   position: absolute;
-  top: calc(50% + 5px);
+  top: calc(50% + 1px);
   right: 24px;
   transform: translateY(-50%);
   width: 24px;
@@ -310,7 +318,7 @@
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 20px 28px 96px;
+  padding: 20px 28px 144px;
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
@@ -345,11 +353,11 @@
   }
 
   .menu-search-row {
-    padding: 12px 28px 0;
+    padding: 12px 28px 8px;
   }
 
   .menu-search-clear {
-    top: calc(50% + 6px);
+    top: calc(50% + 2px);
     right: 36px;
   }
 
@@ -358,18 +366,6 @@
     overflow-x: auto;
     white-space: nowrap;
     padding: 12px 28px 8px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-strong) transparent;
-  }
-
-  .menu-tabs-horizontal::-webkit-scrollbar {
-    display: block;
-    height: 6px;
-  }
-
-  .menu-tabs-horizontal::-webkit-scrollbar-thumb {
-    background-color: var(--line-strong);
-    border-radius: 999px;
   }
 
   .menu-unavailable-bar {
@@ -436,11 +432,6 @@
 
 .menu-item-card.clickable {
   cursor: pointer;
-}
-
-.menu-item-card.clickable:focus-visible {
-  outline: 3px solid var(--brand);
-  outline-offset: 2px;
 }
 
 .menu-item-text-group {
@@ -580,16 +571,29 @@
 /* ==========================================================
    5. 浮動購物車（桌機右下角膠囊，手機底部全寬）
    ========================================================== */
-.menu-footer-bar {
+.menu-footer-stack {
   position: fixed;
   right: 24px;
   bottom: 24px;
   z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  max-width: calc(100vw - 48px);
+  pointer-events: none;
+}
+
+.menu-footer-stack > * {
+  pointer-events: auto;
+}
+
+.menu-footer-bar {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  max-width: calc(100vw - 48px);
+  max-width: 100%;
   box-sizing: border-box;
   padding: 10px 12px 10px 20px;
   border: none;
@@ -997,35 +1001,41 @@
   cursor: not-allowed;
 }
 
-/* 內用時的外帶子單入口 */
+/* 內用時的外帶子單入口（嵌在 .menu-footer-stack 上層，與主列同寬） */
 .menu-sub-order-bar {
-  position: fixed;
-  left: 50%;
-  bottom: 104px;
-  transform: translateX(-50%);
-  width: min(420px, calc(100% - 32px));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
+  gap: 10px;
+  min-height: 36px;
+  padding: 5px 8px 5px 14px;
+  border-radius: var(--radius-pill);
   background: var(--surface-warm);
   border: 1px solid var(--line-strong);
   color: var(--brand-ink);
-  font-size: 13px;
-  z-index: 30;
-  box-shadow: var(--shadow-md);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+}
+
+.menu-sub-order-bar > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .menu-sub-order-bar button {
   border: none;
-  border-radius: var(--radius-sm);
-  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  min-height: 28px;
+  padding: 4px 10px;
   background: var(--brand);
   color: #fff;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1393,17 +1403,22 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .flavor-option-btn:hover {
+  .flavor-option-btn:not(.selected):hover {
     border-color: var(--brand);
-    background-color: var(--brand-soft);
-    color: var(--brand-ink);
+    background-color: var(--bg);
+    color: var(--ink);
   }
+}
+
+.flavor-option-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .flavor-option-btn.selected {
   border-color: var(--brand);
-  background-color: var(--brand-soft);
-  color: var(--brand-ink);
+  background-color: var(--brand);
+  color: #ffffff;
   box-shadow: inset 0 0 0 1px var(--brand);
 }
 
@@ -1528,7 +1543,7 @@
   }
 
   .menu-search-row {
-    padding: 10px 12px 0;
+    padding: 10px 12px 8px;
   }
 
   .menu-item-card {
@@ -1608,13 +1623,6 @@
 
   .menu-tabs-horizontal {
     padding-right: 32px;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  }
-
-  .menu-tabs-horizontal.tabs-end {
-    -webkit-mask-image: none;
-    mask-image: none;
   }
 
   .menu-eval-btn {
@@ -1628,14 +1636,17 @@
   }
 
   .menu-scroll-area {
-    padding: 12px 12px 96px;
+    padding: 12px 12px 124px;
   }
 
-  .menu-footer-bar {
+  .menu-footer-stack {
     left: 12px;
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     max-width: none;
+  }
+
+  .menu-footer-bar {
     min-height: 52px;
     gap: 8px;
     padding: 8px 10px 8px 16px;
@@ -1648,10 +1659,6 @@
 
   .menu-checkout-btn {
     padding: 8px 12px;
-  }
-
-  .menu-sub-order-bar {
-    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
   }
 
   .menu-items-grid {

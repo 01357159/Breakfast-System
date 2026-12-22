@@ -1,5 +1,19 @@
 import { drinkBaseName } from '../../data/menuData.js';
 
+// 後台餐點列表的搜尋與分類篩選；'all' 或空字串代表全部分類、空搜尋代表全部餐點。
+export function filterAdminMenuItems(items, { query = '', category = 'all' } = {}) {
+  const list = Array.isArray(items) ? items : [];
+  const keyword = String(query ?? '').trim().toLowerCase();
+  const targetCategory = category && category !== 'all' ? category : '';
+  return list.filter((item) => {
+    if (!item) return false;
+    if (targetCategory && item.category !== targetCategory) return false;
+    if (!keyword) return true;
+    const haystack = `${item.name ?? ''} ${item.description ?? ''}`.toLowerCase();
+    return haystack.includes(keyword);
+  });
+}
+
 export function editFields(item = {}) {
   return {
     name: item.name ?? '', category: item.category ?? 'omelet',
