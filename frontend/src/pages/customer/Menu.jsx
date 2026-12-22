@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { watchConnection } from './connectionNotice';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getMenu, MENU_CATEGORIES, COMBO_CATEGORY, isItemAvailable, isComboAvailable, prepareMenuItems, getMenuImageFallback, isPlaceholderImage } from '../../data/menuData';
@@ -118,7 +120,15 @@ function PickupCountdown({ order }) {
   );
 }
 
+const connectionMessages = {
+  offline: '⚠️ 網路已中斷，菜單與等候時間可能已過期。',
+  syncing: '🔄 網路已恢復，正在更新菜單…',
+  retrying: '⚠️ 菜單尚未更新，系統會自動重試。',
+  online: supabase ? '✅ 網路已恢復，菜單已更新。' : '✅ 網路已恢復。',
+};
+
 export default function Menu() {
+  const [connection, setConnection] = useState('');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const auth = useAuth();
@@ -349,6 +359,7 @@ export default function Menu() {
   useEffect(() => {
     // 未設定 Supabase 時直接使用本機菜單，避免重複連線失敗
     if (!supabase) {
+      const notice = watchConnection(window, setConnection);
       const syncLocal = () => applyMenu(getMenu());
       function onStorage(event) {
         if (event.key === 'breakfast_menu' || event.key === null) syncLocal();
@@ -356,6 +367,7 @@ export default function Menu() {
       window.addEventListener('storage', onStorage);
       window.addEventListener('focus', syncLocal);
       return () => {
+        notice.stop();
         window.removeEventListener('storage', onStorage);
         window.removeEventListener('focus', syncLocal);
       };
@@ -363,6 +375,8 @@ export default function Menu() {
 
     let alive = true;
     let running = false;
+
+    const notice = watchConnection(window, setConnection, syncMenu);
 
     async function syncMenu() {
       if (running) return;
@@ -376,11 +390,13 @@ export default function Menu() {
 
         applyMenu(remoteMenu);
         setMenuLoadError('');
+        notice.recovered();
       } catch (error) {
         console.error('讀取 Supabase 菜單失敗：', error);
 
         if (!alive) return;
 
+        notice.failed();
         // Supabase 讀取失敗時，暫時使用本機菜單
         applyMenu(getMenu());
         setMenuLoadError('目前無法同步最新菜單，顯示本機備用資料。');
@@ -405,6 +421,7 @@ export default function Menu() {
 
     return () => {
       alive = false;
+      notice.stop();
       clearInterval(timer);
     };
   }, []);
@@ -965,7 +982,7 @@ export default function Menu() {
 
   // 結帳：送出前重新向後端確認時段仍有效，再建立訂單。
   const handleCheckout = async ({ pickupType: selectedType, skipQueueCheck = false, combine = false, paymentMethod = 'counter' } = {}) => {
-    if (checkoutBusy) return;
+    if (checkoutBusy || connection === 'offline' || !navigator.onLine) return;
     // 送出是 user gesture：順勢解鎖提示音，若尚未決定通知權限也一併詢問。
     requestNotification();
 
@@ -1217,6 +1234,20 @@ export default function Menu() {
 
   return (
     <div className="menu-container">
+      {connection && createPortal(
+        <div role="status" aria-live="polite" style={{
+          position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 6px)',
+          left: '50%', transform: 'translateX(-50%)', zIndex: 10000,
+          width: 'max-content', maxWidth: '90vw', boxSizing: 'border-box',
+          padding: '8px 14px', borderRadius: 12, pointerEvents: 'none',
+          background: connection === 'online' ? '#17613f' : '#823500',
+          color: 'white', fontSize: 14, textAlign: 'center',
+          boxShadow: '0 3px 12px #0002',
+        }}>
+          {connectionMessages[connection]}
+        </div>,
+        document.body
+      )}
       
       {/* 1. 頂部導覽列 */}
       <div className="menu-header">
@@ -1625,6 +1656,7 @@ export default function Menu() {
         onIncrease={handleIncrease}
         onDecrease={handleDecrease}
         onRemoveItem={handleRemoveItem}
+        offline={connection === 'offline'}
         onCheckout={handleCheckout}
         busy={checkoutBusy}
         error={orderError}
@@ -1750,9 +1782,9 @@ export default function Menu() {
                 type="button"
                 className="queue-confirm-btn"
                 onClick={handleConfirmQueueOrder}
-                disabled={checkoutBusy}
+                disabled={checkoutBusy || connection === 'offline'}
               >
-                仍要送出
+                {connection === 'offline' ? '⚠️ 離線中，無法送單' : '仍要送出'}
               </button>
             </div>
           </div>
