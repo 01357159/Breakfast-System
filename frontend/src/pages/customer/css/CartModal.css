@@ -15,6 +15,18 @@
   z-index: 1000;
   animation: fadeIn 0.2s ease-out;
   font-family: var(--font-sans);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.cart-modal-overlay input,
+.cart-modal-overlay textarea,
+.cart-modal-overlay select,
+.cart-modal-overlay [contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 @media screen and (min-width: 768px) {

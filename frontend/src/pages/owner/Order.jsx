@@ -650,10 +650,11 @@ export default function Order({
           付款狀態：{paid ? '已付款' : '未付款'}
         </p>
 
-        <div className="order-actions">
+        <div className={`order-actions${order.status === 'pending' ? ' is-pending' : ''}`}>
           {paid ? (
             <button
               type="button"
+              className="pay-action"
               disabled={busyOrder === order.orderId}
               onClick={() => updatePayment(order.orderId, 'UNPAID')}
             >
@@ -662,7 +663,7 @@ export default function Order({
           ) : (
             <button
               type="button"
-              className="pay-button"
+              className="pay-button pay-action"
               disabled={busyOrder === order.orderId}
               onClick={() => openPayment(order)}
             >
@@ -670,17 +671,20 @@ export default function Order({
             </button>
           )}
 
-          <button
-            type="button"
-            className="print-button"
-            onClick={() => handlePrint(order)}
-          >
-            🖨️ 列印單
-          </button>
+          {/* pending 卡片接受訂單時已自動列印，不再顯示列印鈕 */}
+          {order.status !== 'pending' && (
+            <button
+              type="button"
+              className="print-button"
+              onClick={() => handlePrint(order)}
+            >
+              🖨️ 列印單
+            </button>
+          )}
 
           {order.status === 'pending' && (
             <>
-              {/* 結帳與拒絕鍵對角錯開（列印在拒絕上方），也把拒絕鍵用分隔線隔開，降低誤觸 */}
+              {/* 結帳鈕獨占整列在上方，接受/拒絕同列並以分隔線隔開，降低誤觸 */}
               <span className="order-actions-divider" aria-hidden="true" />
               <button
                 type="button"

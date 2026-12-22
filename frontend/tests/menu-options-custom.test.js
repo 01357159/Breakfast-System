@@ -107,7 +107,7 @@ test('normalizeMenuItems 食物預設只有加料（不要改由備註填寫）�
     ['加料', 'multi', false],
   ]);
   assert.deepEqual(food.optionGroups[0].choices.map((c) => [c.label, c.priceDelta]), [
-    ['加蛋', 10], ['加起司', 10], ['加火腿', 10],
+    ['加起司', 10], ['加火腿', 10],
   ]);
   assert.equal(food.optionGroups.some((g) => g.name === '不要'), false);
 
@@ -134,7 +134,7 @@ test('normalizeMenuItems 食物預設只有加料（不要改由備註填寫）�
   assert.ok(!DEFAULT_OPTION_GROUPS.DRINK_SWEETNESS.choices.some((c) => c.label === '正常冰'));
 });
 
-test('DEFAULT_MENU：305/306/321/323 分類為 toast，501/305/306 有必選口味／抹醬群組與加料', () => {
+test('DEFAULT_MENU：305/306/321/323 分類為 toast，501/305/306 有必選口味／抹醬群組；305 無加料，501/306 仍有加料', () => {
   const byId = Object.fromEntries(DEFAULT_MENU.map((item) => [String(item.id), item]));
   for (const id of ['305', '306', '321', '323']) {
     assert.equal(byId[id].category, 'toast', id);
@@ -145,6 +145,7 @@ test('DEFAULT_MENU：305/306/321/323 分類為 toast，501/305/306 有必選口�
       groupId: 'opt-group-501-flavor', name: '口味',
       choices: [['choice-501-blackpepper', '黑胡椒'], ['choice-501-mushroom', '蘑菇']],
       description: '現點現炒鐵板麵',
+      hasAdditions: true,
     },
     305: {
       groupId: 'opt-group-305-spread', name: '抹醬',
@@ -154,11 +155,13 @@ test('DEFAULT_MENU：305/306/321/323 分類為 toast，501/305/306 有必選口�
         ['choice-305-chocolate', '巧克力'],
       ],
       description: '法式吐司搭配自選抹醬',
+      hasAdditions: false,
     },
     306: {
       groupId: 'opt-group-306-flavor', name: '口味',
       choices: [['choice-306-ham', '火腿'], ['choice-306-bacon', '培根']],
       description: '法式吐司搭配火腿或培根',
+      hasAdditions: true,
     },
   };
   for (const [id, config] of Object.entries(expected)) {
@@ -171,17 +174,38 @@ test('DEFAULT_MENU：305/306/321/323 分類為 toast，501/305/306 有必選口�
     assert.equal(flavorGroup.required, true);
     assert.deepEqual(flavorGroup.choices.map((c) => [c.id, c.label, c.priceDelta]), config.choices.map(([choiceId, label]) => [choiceId, label, 0]));
 
-    assert.equal(additionsGroup.id, `opt-group-${id}-additions`);
-    assert.equal(additionsGroup.name, '加料');
-    assert.equal(additionsGroup.type, 'multi');
-    assert.equal(additionsGroup.required, false);
-    assert.deepEqual(additionsGroup.choices.map((c) => [c.label, c.priceDelta]), [
-      ['加蛋', 10], ['加起司', 10], ['加火腿', 10],
-    ]);
+    if (config.hasAdditions) {
+      assert.equal(additionsGroup.id, `opt-group-${id}-additions`);
+      assert.equal(additionsGroup.name, '加料');
+      assert.equal(additionsGroup.type, 'multi');
+      assert.equal(additionsGroup.required, false);
+      assert.deepEqual(additionsGroup.choices.map((c) => [c.label, c.priceDelta]), [
+        ['加蛋', 10], ['加起司', 10], ['加火腿', 10],
+      ]);
+    } else {
+      assert.equal(item.optionGroups.length, 1, `${id} 只保留${config.name}`);
+    }
 
     const ids = item.optionGroups.flatMap((g) => [g.id, ...g.choices.map((c) => c.id)]);
     assert.equal(new Set(ids).size, ids.length, `${id} 選項 id 需唯一`);
   }
+});
+
+test('normalizeMenuItems：201/202/203/401/502/503/504 無加料、305 只剩抹醬、蛋餅無加蛋、漢堡仍含加蛋', () => {
+  const menu = normalizeMenuItems(DEFAULT_MENU);
+  const byId = Object.fromEntries(menu.map((item) => [String(item.id), item]));
+
+  for (const id of ['201', '202', '203', '401', '502', '503', '504']) {
+    assert.deepEqual(byId[id].optionGroups, [], id);
+  }
+  assert.deepEqual(byId['305'].optionGroups.map((g) => g.name), ['抹醬']);
+
+  const omelet = byId['101'];
+  assert.deepEqual(omelet.optionGroups.map((g) => g.name), ['加料']);
+  assert.deepEqual(omelet.optionGroups[0].choices.map((c) => c.label), ['加起司', '加火腿']);
+
+  const burger = byId['301'];
+  assert.deepEqual(burger.optionGroups[0].choices.map((c) => c.label), ['加蛋', '加起司', '加火腿']);
 });
 
 test('normalizeMenuItems 小點／炸物不套主餐加料，其他食物維持預設加料', () => {
@@ -216,7 +240,7 @@ test('itemPriceWithOptions / flavorFromOrderItemName 支援 501/305/306 新選�
   assert.equal(itemPriceWithOptions(noodle, '黑胡椒'), 40);
   assert.equal(itemPriceWithOptions(noodle, '蘑菇／加蛋'), 50);
   assert.equal(itemPriceWithOptions(sweetToast, '草莓'), 35);
-  assert.equal(itemPriceWithOptions(sweetToast, '巧克力／加起司'), 45);
+  assert.equal(itemPriceWithOptions(sweetToast, '巧克力／加起司'), 35, '305 已無加料，不在選項內不加價');
   assert.equal(itemPriceWithOptions(savoryToast, '火腿'), 40);
 
   assert.equal(flavorFromOrderItemName('鐵板麵（黑胡椒／加蛋）', noodle), '黑胡椒／加蛋');
@@ -242,9 +266,10 @@ test('itemPriceWithOptions 精確比對 label 並加總多選與飲料容量價�
   assert.equal(itemPriceWithOptions(tea, ''), 15);
 
   const food = normalizeMenuItems([{ id: 101, category: 'omelet', name: '原味蛋餅', price: 25 }])[0];
-  assert.equal(itemPriceWithOptions(food, '加蛋'), 35);
-  assert.equal(itemPriceWithOptions(food, '加蛋／加起司'), 45);
-  assert.equal(itemPriceWithOptions(food, '加蛋／加蛋'), 35, '重複 label 只加一次');
+  assert.equal(itemPriceWithOptions(food, '加起司'), 35);
+  assert.equal(itemPriceWithOptions(food, '加起司／加火腿'), 45);
+  assert.equal(itemPriceWithOptions(food, '加起司／加起司'), 35, '重複 label 只加一次');
+  assert.equal(itemPriceWithOptions(food, '加蛋'), 25, '蛋餅預設無加蛋選項');
   assert.equal(itemPriceWithOptions(food, '不要蔥'), 25, '不在 options 的備註字詞不加價');
   assert.equal(itemPriceWithOptions(food, '蛋'), 25, '不可用 includes 模糊比對');
 

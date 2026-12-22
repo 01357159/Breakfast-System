@@ -13,6 +13,18 @@ body {
   max-height: none;
   padding: 24px 0;
   box-sizing: border-box;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.customer-app-container input,
+.customer-app-container textarea,
+.customer-app-container select,
+.customer-app-container [contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 /* ==========================================================

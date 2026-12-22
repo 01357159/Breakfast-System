@@ -30,9 +30,9 @@ export const DEFAULT_MENU = [
   { id: 111, category: 'omelet', name: '燻雞蛋餅', price: 50, description: '煙燻雞肉風味', image: '', available: true },
 
   // ================= 2. 烤土司 =================
-  { id: 201, category: 'toast', name: '薄片土司 (奶油/草莓/花生/椰香/巧克力/香蒜)', price: 20, description: '烤至金黃酥脆的美味薄片', image: '', available: true },
-  { id: 202, category: 'toast', name: '厚片土司 (奶油/草莓/花生/椰香/巧克力/香蒜)', price: 25, description: '厚實鬆軟口感', image: '', available: true },
-  { id: 203, category: 'toast', name: '丹麥土司 (奶油/草莓/花生/椰香/巧克力/香蒜)', price: 30, description: '層次豐富的丹麥酥皮', image: '', available: true },
+  { id: 201, category: 'toast', name: '薄片土司 (奶油/草莓/花生/椰香/巧克力/香蒜)', price: 20, description: '烤至金黃酥脆的美味薄片', image: '', available: true, optionGroups: [] },
+  { id: 202, category: 'toast', name: '厚片土司 (奶油/草莓/花生/椰香/巧克力/香蒜)', price: 25, description: '厚實鬆軟口感', image: '', available: true, optionGroups: [] },
+  { id: 203, category: 'toast', name: '丹麥土司 (奶油/草莓/花生/椰香/巧克力/香蒜)', price: 30, description: '層次豐富的丹麥酥皮', image: '', available: true, optionGroups: [] },
   { id: 204, category: 'toast', name: '起司磚', price: 35, description: '濃郁起司烤土司', image: '', available: true },
 
   // ================= 3. 漢堡 / 吐司 =================
@@ -41,7 +41,7 @@ export const DEFAULT_MENU = [
   { id: 303, category: 'burger', name: '肉鬆漢堡', price: 30, description: '古早味香酥肉鬆', image: '', available: true },
   { id: 304, category: 'burger', name: '起司漢堡', price: 30, description: '香濃起司片', image: '', available: true },
   { id: 305, category: 'toast', name: '法式(甜)土司', price: 35, description: '法式吐司搭配自選抹醬', image: '', available: true,
-    optionGroups: createFoodOptionGroups(305, {
+    optionGroups: [{
       id: 'opt-group-305-spread', name: '抹醬', type: 'single', required: true,
       choices: [
         { id: 'choice-305-butter', label: '奶油', priceDelta: 0 },
@@ -50,7 +50,7 @@ export const DEFAULT_MENU = [
         { id: 'choice-305-coconut', label: '椰香', priceDelta: 0 },
         { id: 'choice-305-chocolate', label: '巧克力', priceDelta: 0 },
       ],
-    }) },
+    }] },
   { id: 306, category: 'toast', name: '法式(鹹)土司', price: 40, description: '法式吐司搭配火腿或培根', image: '', available: true,
     optionGroups: createFoodOptionGroups(306, {
       id: 'opt-group-306-flavor', name: '口味', type: 'single', required: true,
@@ -82,7 +82,7 @@ export const DEFAULT_MENU = [
   { id: 327, category: 'burger', name: '厚牛起司漢堡', price: 65, description: '多汁厚牛與香濃起司', image: '', available: true },
 
   // ================= 4. 乳酪餅 =================
-  { id: 401, category: 'cheese_pie', name: '果醬乳酪餅 (奶油/草莓/花生/椰香/巧克力)', price: 25, description: '香酥乳酪餅皮搭配抹醬', image: '', available: true },
+  { id: 401, category: 'cheese_pie', name: '果醬乳酪餅 (奶油/草莓/花生/椰香/巧克力)', price: 25, description: '香酥乳酪餅皮搭配抹醬', image: '', available: true, optionGroups: [] },
   { id: 402, category: 'cheese_pie', name: '火腿乳酪餅', price: 35, description: '火腿與乳酪餅', image: '', available: true },
   { id: 403, category: 'cheese_pie', name: '培根乳酪餅', price: 35, description: '培根與乳酪餅', image: '', available: true },
   { id: 404, category: 'cheese_pie', name: '起司乳酪餅', price: 35, description: '雙倍起司濃郁', image: '', available: true },
@@ -101,9 +101,9 @@ export const DEFAULT_MENU = [
         { id: 'choice-501-mushroom', label: '蘑菇', priceDelta: 0 },
       ],
     }) },
-  { id: 502, category: 'signature', name: '歐姆蛋 (火腿)', price: 35, description: '滑嫩歐姆蛋包火腿', image: '', available: true },
-  { id: 503, category: 'signature', name: '歐姆蛋 (培根)', price: 40, description: '滑嫩歐姆蛋包培根', image: '', available: true },
-  { id: 504, category: 'signature', name: '歐姆蛋 (燻雞)', price: 45, description: '滑嫩歐姆蛋包燻雞', image: '', available: true },
+  { id: 502, category: 'signature', name: '歐姆蛋 (火腿)', price: 35, description: '滑嫩歐姆蛋包火腿', image: '', available: true, optionGroups: [] },
+  { id: 503, category: 'signature', name: '歐姆蛋 (培根)', price: 40, description: '滑嫩歐姆蛋包培根', image: '', available: true, optionGroups: [] },
+  { id: 504, category: 'signature', name: '歐姆蛋 (燻雞)', price: 45, description: '滑嫩歐姆蛋包燻雞', image: '', available: true, optionGroups: [] },
   { id: 505, category: 'signature', name: '乳酪三明治', price: 45, description: '經典乳酪夾心三明治', image: '', available: true },
   { id: 506, category: 'signature', name: '牛肉捲餅', price: 50, description: '扎實牛肉捲餅', image: '', available: true },
   { id: 507, category: 'signature', name: '美寶堡 (原味豬肉)', price: 35, description: '美式特色堡包豬肉', image: '', available: true },
@@ -314,6 +314,16 @@ export const DEFAULT_OPTION_GROUPS = {
       { id: 'food-add-ham', label: '加火腿', priceDelta: 10 },
     ],
   },
+  // 蛋餅本身已有蛋，預設加料不提供「加蛋」。
+  FOOD_ADDITIONS_NO_EGG: {
+    name: '加料',
+    type: 'multi',
+    required: false,
+    choices: [
+      { id: 'food-add-cheese', label: '加起司', priceDelta: 10 },
+      { id: 'food-add-ham', label: '加火腿', priceDelta: 10 },
+    ],
+  },
 };
 
 function cloneOptionGroups(groups) {
@@ -382,18 +392,21 @@ function normalizeDrinkGroup(drinkItems) {
   };
 }
 
-// 非飲料：套餐不套食物預設；小點／炸物不加主餐加料（備註框仍可用）；其餘食物只在 optionGroups 為 undefined/null 時套加料。
-// 已有陣列（含空陣列）一律保留，尊重老闆設定。
+// 非飲料：套餐不套食物預設；小點／炸物不加主餐加料（備註框仍可用）；蛋餅預設加料不含「加蛋」；
+// 其餘食物只在 optionGroups 為 undefined/null 時套加料。已有陣列（含空陣列）一律保留，尊重老闆設定。
 function normalizeFoodItem(item) {
   if (Array.isArray(item.optionGroups)) {
     return { ...item, optionGroups: cloneOptionGroups(item.optionGroups) };
   }
   if (item.category === 'combo') return { ...item };
   if (item.category === 'snacks') return { ...item, optionGroups: [] };
+  const template = item.category === 'omelet'
+    ? DEFAULT_OPTION_GROUPS.FOOD_ADDITIONS_NO_EGG
+    : DEFAULT_OPTION_GROUPS.FOOD_ADDITIONS;
   return {
     ...item,
     optionGroups: [
-      instantiateGroup(DEFAULT_OPTION_GROUPS.FOOD_ADDITIONS, item.id, 'additions'),
+      instantiateGroup(template, item.id, 'additions'),
     ],
   };
 }

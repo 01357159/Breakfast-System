@@ -10,6 +10,18 @@
   background: linear-gradient(180deg, var(--surface-warm) 0%, var(--bg) 42%, var(--bg) 100%);
   color: var(--ink);
   font-family: var(--font-sans);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.home-content-wrapper input,
+.home-content-wrapper textarea,
+.home-content-wrapper select,
+.home-content-wrapper [contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 /* 頂部標題區 */

@@ -292,6 +292,18 @@
   grid-column: 1 / -1;
 }
 
+/* pending 卡片：結帳鈕跨滿整列放大好按；接受/拒絕維持同列各佔一欄 */
+.owner-page .order-actions.is-pending .pay-action {
+  grid-column: 1 / -1;
+  min-height: 52px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.owner-page .order-actions.is-pending button:last-child:nth-of-type(odd) {
+  grid-column: auto;
+}
+
 /* 破壞性操作列上方的分隔線 */
 .owner-page .order-actions .order-actions-divider {
   grid-column: 1 / -1;
