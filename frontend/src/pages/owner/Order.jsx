@@ -617,11 +617,12 @@ export default function Order({
             </p>
           )}
 
-          {filteredOrders.map((order) => {
-            const orderType = orderTypeOf(order);
-            const paid = isPaidOrder(order);
-            return (
-              <article className="order-card" key={order.orderId}>
+          <div className="order-list">
+            {filteredOrders.map((order) => {
+              const orderType = orderTypeOf(order);
+              const paid = isPaidOrder(order);
+              return (
+                <article className="order-card" key={order.orderId}>
                 <div className="order-card-heading">
                   {isBatchTab && (
                     <input
@@ -759,9 +760,10 @@ export default function Order({
                   </button>
                 )}
               </div>
-            </article>
-          );
-        })}
+                </article>
+              );
+            })}
+          </div>
         </>
       )}
 

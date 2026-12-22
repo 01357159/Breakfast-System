@@ -79,6 +79,34 @@
   }
 }
 
+/* 訂單列表：手機單欄，桌機 ≥900px 兩欄、≥1400px 三欄 */
+.owner-page .order-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 14px;
+}
+
+/* grid 內取消卡片 margin-bottom（間距改由 gap 控制），並避免長字／按鈕撐破欄寬 */
+.owner-page .order-list .order-card {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+@media (min-width: 900px) {
+  .owner-page .order-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1400px) {
+  .owner-page .order-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .owner-page .order-card h3 {
   margin: 0 0 8px;
   font-size: 18px;
