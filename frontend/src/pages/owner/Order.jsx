@@ -141,11 +141,12 @@ function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
 
         <div className="order-items">
           {order.items.map((item, index) => (
-            <p key={`${order.orderId}-${item.id}-${index}`}>
-              {item.name} × {item.qty}
-              {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
-              {' — '}
-              NT$ {item.subtotal}
+            <p className="order-item-row" key={`${order.orderId}-${item.id}-${index}`}>
+              <span className="order-item-text">
+                {item.name} × {item.qty}
+                {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
+              </span>
+              <span className="order-item-price">NT$ {item.subtotal}</span>
             </p>
           ))}
         </div>
@@ -535,7 +536,10 @@ export default function Order({
   return (
     <section className="owner-panel">
       <div className="owner-panel-heading">
-        <h2>顧客訂單</h2>
+        <h2>
+          顧客訂單
+          <span className="owner-heading-note">全部歷史訂單</span>
+        </h2>
 
         <div className="order-refresh">
           <button type="button" onClick={refreshOrders} disabled={refreshing}>
@@ -656,12 +660,6 @@ export default function Order({
                 <p>桌號：{order.tableId || order.seat}</p>
               )}
 
-              <div className="order-callout">
-                {orderType === 'takeout' && order.pickupNo
-                  ? `取餐序號 ${order.pickupNo}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`
-                  : `${formatOrderNo(order)}${order.pickupRef ? ` · ${order.pickupRef}` : ''}`}
-              </div>
-
               <p>
                 {orderType === 'takeout'
                   ? `${order.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：約 ${order.pickupTime}`
@@ -671,11 +669,12 @@ export default function Order({
 
               <div className="order-items">
                 {order.items.map((item, index) => (
-                  <p key={`${order.orderId}-${item.id}-${index}`}>
-                    {item.name} × {item.qty}
-                    {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
-                    {' — '}
-                    NT$ {item.subtotal}
+                  <p className="order-item-row" key={`${order.orderId}-${item.id}-${index}`}>
+                    <span className="order-item-text">
+                      {item.name} × {item.qty}
+                      {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
+                    </span>
+                    <span className="order-item-price">NT$ {item.subtotal}</span>
                   </p>
                 ))}
               </div>

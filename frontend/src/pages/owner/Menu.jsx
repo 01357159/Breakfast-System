@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { compressImage } from '../../utils/imageUtils';
 import './css/Menu.css';
-import { isComboAvailable, drinkBaseName } from '../../data/menuData';
+import { getMenuImageFallback, isComboAvailable, drinkBaseName, isPlaceholderImage } from '../../data/menuData';
+import { filterAdminMenuItems } from './menuEditor';
 
 let optionUid = 0;
 function nextOptionId(prefix) {
@@ -24,6 +25,9 @@ export default function Menu({
   handleToggleSoldOut,
 }) {
   const [imageError, setImageError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const filteredItems = filterAdminMenuItems(menuItems, { query: searchQuery, category: categoryFilter });
 
   const combo = form.category === 'combo';
   const parts = menuItems.filter(item => item.category !== 'combo' && item.id !== editingId);
@@ -338,21 +342,69 @@ export default function Menu({
 
       <h3>現有餐點（{menuItems.length} 項）</h3>
 
+      <div className="menu-admin-toolbar">
+        <input
+          type="search"
+          className="menu-admin-search"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          placeholder="搜尋餐點名稱或描述"
+          aria-label="搜尋餐點名稱或描述"
+        />
+        <select
+          className="menu-admin-category"
+          value={categoryFilter}
+          onChange={(event) => setCategoryFilter(event.target.value)}
+          aria-label="依分類篩選餐點"
+        >
+          <option value="all">全部分類</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </select>
+        <span className="menu-admin-count" role="status">
+          顯示 {filteredItems.length} / {menuItems.length} 筆
+        </span>
+      </div>
+
+      {filteredItems.length === 0 ? (
+        <p className="menu-admin-empty">找不到符合的餐點</p>
+      ) : (
       <div className="menu-admin-list">
-        {menuItems.map((item) => (
+        {filteredItems.map((item) => {
+          const showImage = !isPlaceholderImage(item.image);
+          const fallback = getMenuImageFallback(item.category);
+          return (
           <article className="menu-admin-item" key={item.id}>
-            <div className="menu-admin-info">
-              <strong>{item.name}</strong>
-              {item.category === 'combo' && <span>套餐 · {item.includes?.join('、')}</span>}
-              {Array.isArray(item.tags) && item.tags.length > 0 && <span>{item.tags.join(' · ')}</span>}
-              <span>NT$ {item.price}</span>
-              <span className={item.available === false
-                ? 'menu-status is-off'
-                : (item.isAvailable === false || (item.category === 'combo' && !isComboAvailable(item, menuItems))) ? 'menu-status is-soldout' : 'menu-status is-on'}>
-                {item.available === false
-                  ? '已下架'
-                  : item.isAvailable === false ? '今日售完' : item.category === 'combo' && !isComboAvailable(item, menuItems) ? '內容品項停售' : '供應中'}
-              </span>
+            <div className="menu-admin-main">
+              <div className="menu-admin-thumb">
+                {showImage ? (
+                  <img src={item.image} alt={item.name} loading="lazy" />
+                ) : (
+                  <span
+                    className="menu-admin-thumb-fallback"
+                    style={{ background: fallback.gradient }}
+                    aria-hidden="true"
+                  >
+                    {fallback.emoji}
+                  </span>
+                )}
+              </div>
+              <div className="menu-admin-info">
+                <strong>{item.name}</strong>
+                {item.category === 'combo' && <span>套餐 · {item.includes?.join('、')}</span>}
+                {Array.isArray(item.tags) && item.tags.length > 0 && <span>{item.tags.join(' · ')}</span>}
+                <span>NT$ {item.price}</span>
+                <span className={item.available === false
+                  ? 'menu-status is-off'
+                  : (item.isAvailable === false || (item.category === 'combo' && !isComboAvailable(item, menuItems))) ? 'menu-status is-soldout' : 'menu-status is-on'}>
+                  {item.available === false
+                    ? '已下架'
+                    : item.isAvailable === false ? '今日售完' : item.category === 'combo' && !isComboAvailable(item, menuItems) ? '內容品項停售' : '供應中'}
+                </span>
+              </div>
             </div>
 
             <div className="menu-admin-actions">
@@ -381,8 +433,10 @@ export default function Menu({
               </button>
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
+      )}
     </section>
   );
 }

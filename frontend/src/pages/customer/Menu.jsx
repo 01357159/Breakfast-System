@@ -1356,15 +1356,7 @@ export default function Menu() {
                       <div
                         key={item.id}
                         className={`menu-item-card ${soldOut ? 'sold-out' : ''} ${cardInteractive ? 'clickable' : ''}`}
-                        role={cardInteractive ? 'button' : undefined}
-                        tabIndex={cardInteractive ? 0 : undefined}
                         onClick={cardInteractive ? () => openPicker(item) : undefined}
-                        onKeyDown={cardInteractive ? (event) => {
-                          if (event.target !== event.currentTarget) return;
-                          if (event.key !== 'Enter' && event.key !== ' ') return;
-                          event.preventDefault();
-                          openPicker(item);
-                        } : undefined}
                       >
                         <div className="menu-item-text-group">
                           {(tags.length > 0 || soldOut) && (
@@ -1453,28 +1445,30 @@ export default function Menu() {
         </div>
       )}
 
-      {/* 4. 浮動購物車 */}
-      {(totalCount > 0 || activeUnavailableNames.length > 0) && (
-        <button
-          type="button"
-          className="menu-footer-bar"
-          onClick={() => setIsCartOpen(true)}
-        >
-          <span className="menu-cart-info">
-            <span>🛒 {isTakingOutSub ? '外帶子單已選' : '已選'} <b>{totalCount}</b> 項</span>
-            <span className="menu-total-price">總計 ${totalPrice}</span>
-          </span>
-          <span className="menu-checkout-btn">
-            查看購物車 ➔
-          </span>
-        </button>
-      )}
-
-      {/* 內用時若已建立外帶子單，固定顯示切換入口 */}
-      {!isTakeout && !isTakingOutSub && subCount > 0 && (
-        <div className="menu-sub-order-bar">
-          <span>🥡 外帶子單 {subCount} 項 · NT$ {subTotal}</span>
-          <button onClick={openTakeoutSubOrder}>切換填寫</button>
+      {/* 4. 浮動購物車（外帶子單入口與主列共用同一個固定容器） */}
+      {(totalCount > 0 || activeUnavailableNames.length > 0 || (!isTakeout && !isTakingOutSub && subCount > 0)) && (
+        <div className="menu-footer-stack">
+          {!isTakeout && !isTakingOutSub && subCount > 0 && (
+            <div className="menu-sub-order-bar">
+              <span>🥡 外帶子單 {subCount} 份 · NT$ {subTotal}</span>
+              <button type="button" onClick={openTakeoutSubOrder}>切換填寫</button>
+            </div>
+          )}
+          {(totalCount > 0 || activeUnavailableNames.length > 0) && (
+            <button
+              type="button"
+              className="menu-footer-bar"
+              onClick={() => setIsCartOpen(true)}
+            >
+              <span className="menu-cart-info">
+                <span>🛒 {isTakingOutSub ? '外帶子單已選' : '已選'} <b>{totalCount}</b> 份</span>
+                <span className="menu-total-price">總計 NT$ {totalPrice}</span>
+              </span>
+              <span className="menu-checkout-btn">
+                查看購物車 ➔
+              </span>
+            </button>
+          )}
         </div>
       )}
 
@@ -1562,7 +1556,9 @@ export default function Menu() {
                     className="flavor-picker-note-input"
                     value={pickerNote}
                     onChange={(event) => setPickerNote(event.target.value.slice(0, ITEM_NOTE_MAX))}
-                    placeholder="不要什麼？例如：不要蔥、不要醬油膏"
+                    placeholder={item.category === 'drinks'
+                      ? '例如：不要吸管、少冰'
+                      : '不要什麼？例如：不要蔥、不要醬油膏'}
                     maxLength={ITEM_NOTE_MAX}
                     rows={2}
                   />

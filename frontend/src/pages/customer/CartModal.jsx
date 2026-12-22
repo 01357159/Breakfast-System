@@ -74,7 +74,6 @@ export default function CartModal({
     const item = findMenuItemByKey(menuItems, key);
     return sum + (item ? itemPriceWithOptions(item, parseCartItemKey(key).flavor || '') * qty : 0);
   }, 0);
-  const combinedTotal = totalPrice + (subSummary?.total || 0);
   // 已選時段若在預設前幾檔之後（例如排隊貼心推薦），直接展開全部時段讓顧客看得到。
   const selectedBeyondPage = availableSlots.findIndex((slot) => slot.time === pickupTime) >= FIRST_SLOT_PAGE;
   const visibleSlots = showAllSlots || selectedBeyondPage ? availableSlots : availableSlots.slice(0, FIRST_SLOT_PAGE);
@@ -96,7 +95,6 @@ export default function CartModal({
     onPickupTimeChange?.(slot.time);
   };
 
-  const displayTotal = subSummary ? combinedTotal : totalPrice;
   const pickupSummary = isTakeout
     ? `${pickupType === 'SCHEDULED' ? (pickupTime ? `預定 ${pickupTime}` : '尚未選擇時間') : '盡快取餐'}`
     : '內用';
@@ -207,7 +205,7 @@ export default function CartModal({
                 <div className="cart-summary-row">
                   <span className="cart-summary-label">小計</span>
                   <b className="cart-summary-price">
-                    ${displayTotal}
+                    ${totalPrice}
                   </b>
                 </div>
 
@@ -269,7 +267,7 @@ export default function CartModal({
                 )}
                 <div className="cart-summary-row cart-step-total">
                   <span className="cart-summary-label">總金額</span>
-                  <b className="cart-summary-price">${displayTotal}</b>
+                  <b className="cart-summary-price">${totalPrice}</b>
                 </div>
               </div>
 
