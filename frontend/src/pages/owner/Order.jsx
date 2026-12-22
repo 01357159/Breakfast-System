@@ -120,160 +120,164 @@ function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
         </button>
       </div>
 
-      <div className="payment-summary">
-        <div className="payment-summary-heading">
-          <h3>{formatOrderNo(order)}</h3>
-          <span className={`order-type-badge ${orderType}`}>
-            {orderType === 'takeout' ? '外帶' : '內用'}
-          </span>
-          {order.parentOrderId && (
-            <span className="order-parent-badge">
-              外帶子單 · 主單 {shortOrderId(order.parentOrderId)}
+      <div className="payment-layout">
+        <div className="payment-summary">
+          <div className="payment-summary-heading">
+            <h3>{formatOrderNo(order)}</h3>
+            <span className={`order-type-badge ${orderType}`}>
+              {orderType === 'takeout' ? '外帶' : '內用'}
             </span>
-          )}
-        </div>
-
-        {orderType === 'takeout' ? (
-          <p>
-            取餐識別：<b>{order.pickupRef || '未填寫'}</b>
-            {order.pickupNo && (
-              <span className="order-pickup-no">取餐序號 {order.pickupNo}</span>
-            )}
-          </p>
-        ) : (
-          <p>桌號：{order.tableId || order.seat}</p>
-        )}
-
-        <div className="order-items">
-          {order.items.map((item, index) => (
-            <p className="order-item-row" key={`${order.orderId}-${item.id}-${index}`}>
-              <span className="order-item-text">
-                {item.name} × {item.qty}
-                {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
+            {order.parentOrderId && (
+              <span className="order-parent-badge">
+                外帶子單 · 主單 {shortOrderId(order.parentOrderId)}
               </span>
-              <span className="order-item-price">NT$ {item.subtotal}</span>
-            </p>
-          ))}
-        </div>
-
-        {order.orderNote && (
-          <p className="order-order-note">整筆備註：{order.orderNote}</p>
-        )}
-
-        <p className="payment-total">
-          總金額
-          <b>NT$ {total}</b>
-        </p>
-      </div>
-
-      <div className="payment-methods" role="radiogroup" aria-label="付款方式">
-        <p className="payment-section-label">付款方式</p>
-        <div className="payment-method-chips">
-          {PAYMENT_METHODS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={method === item.id}
-              className={`payment-method-chip${method === item.id ? ' active' : ''}`}
-              disabled={submitting}
-              onClick={() => setMethod(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {method === 'cash' ? (
-        <div className="payment-cash">
-          <label htmlFor="payment-cash-received">實收金額（NT$）</label>
-          <input
-            id="payment-cash-received"
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete="off"
-            maxLength={7}
-            value={received}
-            disabled={submitting}
-            placeholder={total > 0 ? `至少 ${total}` : '0'}
-            onChange={(event) => setReceived(event.target.value.replace(/\D/g, '').slice(0, 7))}
-          />
-          <div className="pos-keypad-box">
-            <div className="pos-keypad-toolbar">
-              <button
-                type="button"
-                className="pos-keypad-clear"
-                disabled={submitting}
-                aria-label="清除實收金額"
-                onClick={() => setReceived((value) => applyPosKeypad(value, 'clear'))}
-              >
-                清除
-              </button>
-            </div>
-            <div className="pos-keypad" role="group" aria-label="螢幕數字鍵盤">
-              {POS_KEYPAD_ROWS.map((row) =>
-                row.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`pos-keypad-key${key === 'backspace' ? ' pos-keypad-backspace' : ''}`}
-                    disabled={submitting}
-                    aria-label={keypadAriaLabel(key)}
-                    onClick={() => setReceived((value) => applyPosKeypad(value, key))}
-                  >
-                    {keypadLabel(key)}
-                  </button>
-                )),
-              )}
-            </div>
+            )}
           </div>
-          <div className="payment-quick-amounts">
-            {quickAmounts.map((amount) => (
-              <button
-                key={amount}
-                type="button"
-                className="payment-quick-button"
-                disabled={submitting}
-                onClick={() => setReceived(String(amount))}
-              >
-                {amount === total ? `剛好 NT$ ${amount}` : `NT$ ${amount}`}
-              </button>
+
+          {orderType === 'takeout' ? (
+            <p>
+              取餐識別：<b>{order.pickupRef || '未填寫'}</b>
+              {order.pickupNo && (
+                <span className="order-pickup-no">取餐序號 {order.pickupNo}</span>
+              )}
+            </p>
+          ) : (
+            <p>桌號：{order.tableId || order.seat}</p>
+          )}
+
+          <div className="order-items">
+            {order.items.map((item, index) => (
+              <p className="order-item-row" key={`${order.orderId}-${item.id}-${index}`}>
+                <span className="order-item-text">
+                  {item.name} × {item.qty}
+                  {item.note && <span className="order-item-note">（備註：{item.note}）</span>}
+                </span>
+                <span className="order-item-price">NT$ {item.subtotal}</span>
+              </p>
             ))}
           </div>
-          {Number.isFinite(cashValue) && cashValue < total ? (
-            <p className="payment-error" role="alert">
-              實收金額不足，還差 NT$ {total - cashValue}
-            </p>
-          ) : cashValid ? (
-            <p className="payment-change">
-              找零 NT$ <b>{change}</b>
-            </p>
-          ) : null}
+
+          {order.orderNote && (
+            <p className="order-order-note">整筆備註：{order.orderNote}</p>
+          )}
+
+          <p className="payment-total">
+            總金額
+            <b>NT$ {total}</b>
+          </p>
         </div>
-      ) : (
-        <p className="payment-hint">
-          {method === 'epay'
-            ? '請顧客完成掃碼付款後，按「確認收款」。'
-            : '請顧客完成刷卡後，按「確認收款」。'}
-        </p>
-      )}
 
-      {phase === 'error' && (
-        <p className="payment-error" role="alert">
-          收款失敗，請確認連線後再試一次。
-        </p>
-      )}
+        <div className="payment-controls">
+          <div className="payment-methods" role="radiogroup" aria-label="付款方式">
+            <p className="payment-section-label">付款方式</p>
+            <div className="payment-method-chips">
+              {PAYMENT_METHODS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === item.id}
+                  className={`payment-method-chip${method === item.id ? ' active' : ''}`}
+                  disabled={submitting}
+                  onClick={() => setMethod(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      <button
-        type="button"
-        className="payment-confirm-button"
-        disabled={!canConfirm}
-        onClick={onConfirm}
-      >
-        {submitting ? '收款中…' : '確認收款'}
-      </button>
+          {method === 'cash' ? (
+            <div className="payment-cash">
+              <div className="payment-cash-header">
+                <label htmlFor="payment-cash-received">實收金額（NT$）</label>
+                <button
+                  type="button"
+                  className="pos-keypad-clear"
+                  disabled={submitting}
+                  aria-label="清除實收金額"
+                  onClick={() => setReceived((value) => applyPosKeypad(value, 'clear'))}
+                >
+                  清除
+                </button>
+              </div>
+              <input
+                id="payment-cash-received"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                maxLength={7}
+                value={received}
+                disabled={submitting}
+                placeholder={total > 0 ? `至少 ${total}` : '0'}
+                onChange={(event) => setReceived(event.target.value.replace(/\D/g, '').slice(0, 7))}
+              />
+              <div className="pos-keypad-box">
+                <div className="pos-keypad" role="group" aria-label="螢幕數字鍵盤">
+                  {POS_KEYPAD_ROWS.map((row) =>
+                    row.map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`pos-keypad-key${key === 'backspace' ? ' pos-keypad-backspace' : ''}`}
+                        disabled={submitting}
+                        aria-label={keypadAriaLabel(key)}
+                        onClick={() => setReceived((value) => applyPosKeypad(value, key))}
+                      >
+                        {keypadLabel(key)}
+                      </button>
+                    )),
+                  )}
+                </div>
+              </div>
+              <div className="payment-quick-amounts">
+                {quickAmounts.map((amount) => (
+                  <button
+                    key={amount}
+                    type="button"
+                    className="payment-quick-button"
+                    disabled={submitting}
+                    onClick={() => setReceived(String(amount))}
+                  >
+                    {amount === total ? `剛好 NT$ ${amount}` : `NT$ ${amount}`}
+                  </button>
+                ))}
+              </div>
+              {Number.isFinite(cashValue) && cashValue < total ? (
+                <p className="payment-error" role="alert">
+                  實收金額不足，還差 NT$ {total - cashValue}
+                </p>
+              ) : cashValid ? (
+                <p className="payment-change">
+                  找零 NT$ <b>{change}</b>
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="payment-hint">
+              {method === 'epay'
+                ? '請顧客完成掃碼付款後，按「確認收款」。'
+                : '請顧客完成刷卡後，按「確認收款」。'}
+            </p>
+          )}
+
+          {phase === 'error' && (
+            <p className="payment-error" role="alert">
+              收款失敗，請確認連線後再試一次。
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="payment-confirm-button"
+            disabled={!canConfirm}
+            onClick={onConfirm}
+          >
+            {submitting ? '收款中…' : '確認收款'}
+          </button>
+        </div>
+      </div>
     </section>
   );
 }

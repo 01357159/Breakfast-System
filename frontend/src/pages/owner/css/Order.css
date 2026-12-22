@@ -526,13 +526,24 @@
 
 /* 收款結帳付款頁 */
 .owner-page .payment-page {
-  max-width: 640px;
+  max-width: 960px;
   margin: 0 auto;
   overflow-wrap: anywhere;
 }
 
+.owner-page .payment-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: 20px;
+  align-items: start;
+}
+
+.owner-page .payment-controls {
+  min-width: 0;
+}
+
 .owner-page .payment-summary {
-  padding: 18px;
+  padding: 12px;
   border: 1px solid var(--line, #eadfce);
   border-radius: var(--radius-md, 12px);
   background: var(--surface-raised, #ffffff);
@@ -556,7 +567,7 @@
 .owner-page .payment-summary p {
   margin: 4px 0;
   color: var(--ink-soft, #5c5046);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .owner-page .payment-summary p.payment-total {
@@ -565,23 +576,23 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 12px;
-  padding-top: 12px;
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 1px dashed var(--line-strong, #d9c7ae);
   color: var(--ink, #2a211b);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .owner-page .payment-summary p.payment-total b {
-  font-size: 32px;
+  font-size: 24px;
   line-height: 1.1;
   color: var(--brand-ink, #8c2f0a);
   white-space: nowrap;
 }
 
 .owner-page .payment-methods {
-  margin-top: 18px;
+  margin-top: 12px;
 }
 
 .owner-page .payment-section-label {
@@ -592,21 +603,23 @@
 }
 
 .owner-page .payment-method-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .owner-page .payment-method-chip {
-  flex: 1 1 120px;
-  min-height: 48px;
-  padding: 10px 16px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 8px;
   border: 1px solid var(--line-strong, #d9c7ae);
   border-radius: var(--radius-pill, 999px);
   background: var(--surface-raised, #ffffff);
   color: var(--ink, #2a211b);
   font: inherit;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
@@ -633,32 +646,44 @@
 }
 
 .owner-page .payment-cash {
-  margin-top: 16px;
-  padding: 16px;
+  margin-top: 10px;
+  padding: 10px;
   border: 1px solid var(--line, #eadfce);
   border-radius: var(--radius-md, 12px);
   background: var(--bg, #fbf6ec);
 }
 
+.owner-page .payment-cash-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
 .owner-page .payment-cash label {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   font-size: 14px;
   font-weight: 700;
   color: var(--ink, #2a211b);
 }
 
+.owner-page .payment-cash-header label {
+  margin-bottom: 0;
+}
+
 .owner-page .payment-cash input {
   box-sizing: border-box;
   width: 100%;
-  min-height: 52px;
-  padding: 10px 14px;
+  min-height: 44px;
+  padding: 8px 12px;
   border: 1px solid var(--line-strong, #d9c7ae);
   border-radius: var(--radius-sm, 8px);
   background: var(--surface-raised, #ffffff);
   color: var(--ink, #2a211b);
   font: inherit;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
 }
 
@@ -666,30 +691,24 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 /* 螢幕數字鍵盤（POS 現金收款） */
 .owner-page .pos-keypad-box {
-  max-width: 360px;
-  margin: 12px auto 0;
-}
-
-.owner-page .pos-keypad-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 8px;
+  max-width: 300px;
+  margin: 10px auto 0;
 }
 
 .owner-page .pos-keypad-clear {
-  min-height: 44px;
-  padding: 8px 18px;
+  min-height: 34px;
+  padding: 6px 14px;
   border: 1px solid var(--line-strong, #d9c7ae);
   border-radius: var(--radius-pill, 999px);
   background: var(--surface-raised, #ffffff);
   color: var(--ink-soft, #5c5046);
   font: inherit;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
@@ -699,18 +718,18 @@
 .owner-page .pos-keypad {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 5px;
 }
 
 .owner-page .pos-keypad-key {
-  min-height: 52px;
-  padding: 8px 4px;
+  min-height: 42px;
+  padding: 4px;
   border: 1px solid var(--line-strong, #d9c7ae);
   border-radius: var(--radius-sm, 8px);
   background: var(--surface-raised, #ffffff);
   color: var(--ink, #2a211b);
   font: inherit;
-  font-size: 22px;
+  font-size: 17px;
   font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
@@ -752,13 +771,14 @@
 }
 
 .owner-page .payment-quick-button {
-  min-height: 40px;
-  padding: 8px 14px;
+  min-height: 32px;
+  padding: 4px 10px;
   border: 1px solid var(--line-strong, #d9c7ae);
   border-radius: var(--radius-pill, 999px);
   background: var(--surface-raised, #ffffff);
   color: var(--ink-soft, #5c5046);
   font: inherit;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
@@ -773,14 +793,14 @@
 }
 
 .owner-page .payment-change {
-  margin: 12px 0 0;
+  margin: 8px 0 0;
   color: var(--green, #2f7d4f);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
 }
 
 .owner-page .payment-change b {
-  font-size: 26px;
+  font-size: 22px;
   color: var(--green, #2f7d4f);
 }
 
@@ -804,15 +824,15 @@
 
 .owner-page .payment-confirm-button {
   width: 100%;
-  min-height: 56px;
-  margin-top: 18px;
-  padding: 12px 20px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 8px 16px;
   border: 1px solid var(--green, #2f7d4f);
   border-radius: var(--radius-md, 12px);
   background: var(--green, #2f7d4f);
   color: #ffffff;
   font: inherit;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(47, 125, 79, 0.24);
@@ -885,22 +905,24 @@
   margin: 20px auto 0;
 }
 
+@media (max-width: 899px) {
+  .owner-page .payment-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
 @media (max-width: 600px) {
   .owner-page .order-actions button {
     flex: 1 1 auto;
   }
 
-  .owner-page .payment-summary p.payment-total {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .owner-page .payment-summary p.payment-total b {
-    font-size: 28px;
+  .owner-page .owner-panel.payment-page {
+    padding: 12px;
   }
 
   .owner-page .payment-method-chip {
-    flex: 1 1 100%;
+    font-size: 12px;
   }
 }
 
