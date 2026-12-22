@@ -1928,12 +1928,14 @@ export default function Menu() {
                         </div>
                       )}
 
-                    <div className="order-status-pickup">
-                      {order.orderType === 'takeout'
-                        ? `${order.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：`
-                        : '預估完成：'}
-                      <b>約 {order.pickupTime}</b>
-                    </div>
+                    {order.status !== 'cancelled' && order.status !== 'rejected' && (
+                      <div className="order-status-pickup">
+                        {order.orderType === 'takeout'
+                          ? `${order.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：`
+                          : '預估完成：'}
+                        <b>約 {order.pickupTime}</b>
+                      </div>
+                    )}
 
                     <div className="order-status-items">
                       {order.items.map((it, idx) => (
