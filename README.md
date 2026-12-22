@@ -15,7 +15,7 @@
 | 部署網址（上線系統） | https://breakfast-system-red.vercel.app/ |
 | 需求文件 SRD v0.5（HackMD） | https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA |
 | 設計文件 SDD v1.4（HackMD） | https://hackmd.io/zCZYVUxKRk2HwyGCP4ZFIg |
-| 測試文件 TD | [HackMD v0.3](https://hackmd.io/nDZSqYxBR2mpkpYyg6Rm7g)／`軟體測試文件(TD).md` |
+| 測試文件 TD | [專案測試文件](軟體測試文件(TD).md)／[訂單整合測試](docs/order-integration.md)／[HackMD](https://hackmd.io/nDZSqYxBR2mpkpYyg6Rm7g) |
 | Trello 看板 | https://trello.com/b/Gvwtalu9 |
 | Miro 使用者故事地圖 | https://miro.com/app/board/uXjVEcAb1EM=/?share_link_id=466617672015 |
 | Figma wireframe | https://www.figma.com/design/LtdWjV2d2g7eblxAHWpMti/%25E5%258C%2597%25E5%25AF%25A7%25E8%25B7%25AF%25E6%2597%25A9%25E9%25A4%2590%25E5%25BA%2597%25E7%25B3%25BB%25E7%25B5%25B1-wireframe?node-id=0-1&t=OwRPUeQaQsOmvWRx-0 |
@@ -43,6 +43,8 @@
 - 取餐時間：盡快／預約時段；尖峰排隊過長時推薦替代時段並一鍵改為預約。
 - 訂單狀態 5 秒輪詢同步、Web Notification 主動通知與提示音、預估取餐倒數、付款狀態。
 - 多筆進行中訂單頁籤切換、pending 訂單取消／修改、最近訂單與「再點一次」。
+- 在「訂單記錄 → 修改內容」調整餐點、數量與備註。按「儲存修改」才更新原單，保留單號、建立時間與取餐時間。按「放棄修改」不會取消訂單或改動購物車。已取消或已婉拒的訂單不再顯示預估完成時間。
+- 瀏覽器離線時，各頁顯示警告，顧客仍可編輯購物車，但不能送單或儲存訂單修改。恢復連線後，點餐頁會重新讀取菜單。
 - 評論：1–5 星、上限 1000 字、篩選／排序、按讚與讚數、店家回覆。
 - 顧客可用 email／Google／Facebook／GitHub 登入與認領，可跨裝置查詢自己的訂單紀錄；亦支援顧客端線上付款（模擬）。
 
@@ -73,7 +75,7 @@
 Breakfast_System/
 ├── frontend/               # Vite + React 前端
 │   ├── src/                # 頁面（customer / owner / owner1 舊檔待刪）、元件、data service、auth、reviews
-│   ├── tests/              # 30 個測試檔、143 個測項（node:test + PGlite schema 測試）
+│   ├── tests/              # 33 個測試檔、156 個測項（node:test + PGlite schema 測試）
 │   ├── public/             # robots.txt 等靜態檔
 │   ├── .env.example        # 環境變數範本（publishable key，不含密鑰）
 │   └── vercel.json         # SPA rewrite
@@ -83,6 +85,8 @@ Breakfast_System/
 │   └── README.md           # 部署與維運說明
 ├── 軟體需求文件(SRD).md      # v0.5
 ├── 軟體設計文件(SDD).md      # v1.4
+├── 軟體測試文件(TD).md      # 測試案例與需求追溯
+├── docs/order-integration.md # TC-API-01～12 的分環境驗證結果
 ├── 專題成果報告_PPT大綱.md   # 11 頁簡報大綱
 ├── 專題成果報告.pptx
 ├── 團隊分工.md              # 分工與 SRD 需求覆蓋對照
@@ -148,7 +152,8 @@ npm run preview
 
 | 措施 | 做法 | 如何驗證 |
 |------|------|---------|
-| 自動化測試 | `npm test`：`frontend/tests/` 30 檔、`node:test` + PGlite 記憶體 Postgres 驗證 schema／migrations、RPC 與批次操作行為 | 143 項全數通過（143/143） |
+| 自動化測試 | `npm test` 執行 33 個測試檔，涵蓋前端邏輯、訂單服務與 PGlite 資料庫 | 156/156 通過 |
+| 訂單整合測試 | 在 `frontend/` 執行 `node --test tests/order-integration.test.js` | [7 個子案例與線上驗證結果](docs/order-integration.md) |
 | 靜態檢查 | `npm run lint`（ESLint） | 0 errors |
 | 建置檢查 | `npm run build`（Vite） | 成功產出 `dist/` |
 | PR 前三大指令 | 每位組員合併前跑 `npm test`／`npm run lint`／`npm run build`，貼指令結尾於 PR | `團隊分工.md` 分流原則 |
@@ -194,14 +199,14 @@ npm run preview
 - **a11y／SEO 修正**：main landmark、meta description、`robots.txt`、`<html lang="zh-Hant">`、icon aria-label、review summary 按鈕以內容取得可達名稱。
 - **品質收尾**：Modal Esc／`role`、ErrorBoundary、空購物車提示、收據毀損自救、再點覆蓋確認。
 - **文件與簡報**：SDD v1.4、SRD v0.5、TD v0.3、README／`.env.example`／`supabase/README.md`、PPT 大綱與 `.pptx` 更新。
-- **測試**：補齊各項單元／整合與 schema 測試，測試數達 **143/143 通過**。
+- **測試**：新增連線提示、讀取失敗處理與訂單整合測試。2026/12/23 共 156 項通過。
 - **本輪新增功能**：每日簡單單號、後台列印單、POS 收款頁、菜單客製化選項、QR Code 產生器、隱藏後台入口、手機菜單頁排版修正、店家批次操作、月度統計、店家套餐編輯、QR 圖像產生。
 
 ### 已知待辦（尚未完成）
 
 - **Supabase Owner 設定**：Authentication → URL Configuration 由組織 Owner（`rayhanvin5@gmail.com`）設定 Site URL／Redirect URLs（`https://breakfast-system-red.vercel.app/**`），目前一般 Developer 無法改，為線上 Google 登入 blocker；`private.owners` 白名單已含 `01357159l@gmail.com`（另有 ericlin1010、raybelajarr、twjovan）。
 - **舊檔清理**：`pages/owner1/*` 舊假登入檔案尚未刪除（目前 `/admin`、`/admin/login` 等 `/admin/*` 已一律導向 `/admin/dashboard`，改走正式 Google 登入 gate）。
-- **後端強化**：`submit_guest_order` 改由伺服端依 `menuItemId` 定價（目前仍信任前端傳入價格，僅驗證範圍）、尖峰訂單佇列鎖；顧客可在「訂單記錄 → 修改內容」編輯待接單的餐點與備註，儲存時呼叫 `update_guest_order`，放棄修改不影響原訂單與購物車。
+- **後端強化**：建立及修改訂單時，後端仍依前端傳入的單價計算總額。後續應依菜單及加價選項核定單價，並檢查尖峰佇列的同時操作。
 - **非功能需求驗證**：NF-01 同時約 150 人壓力測試尚未驗證；NF-03／NF-04 在 Supabase 免費方案無自動備份，需人工定期備份並記錄日期；`private._bak_20261217_*` 備份表待確認移除。
 
 ---
@@ -212,7 +217,7 @@ npm run preview
 |---|---------|-----------|------|
 | 1 | 軟體需求文件 SRD | `軟體需求文件(SRD).md`／[HackMD v0.5](https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA)／`軟體需求文件(SRD).pdf` | 已輸出 PDF（12/19 舊版，待重出） |
 | 2 | 軟體設計文件 SDD | `軟體設計文件(SDD).md`／[HackMD v1.4](https://hackmd.io/zCZYVUxKRk2HwyGCP4ZFIg)／`軟體設計文件(SDD).pdf` | 已輸出 PDF（12/19 舊版，待重出） |
-| 3 | 軟體測試文件 TD | `軟體測試文件(TD).md`／[HackMD v0.3](https://hackmd.io/nDZSqYxBR2mpkpYyg6Rm7g)／`軟體測試文件(TD).pdf` | 已輸出 PDF（12/19 舊版，待重出） |
+| 3 | 軟體測試文件 TD | `軟體測試文件(TD).md`／[HackMD](https://hackmd.io/nDZSqYxBR2mpkpYyg6Rm7g)／`軟體測試文件(TD).pdf` | 已輸出 PDF（12/19 舊版，待重出） |
 | 4 | 使用者故事地圖（Miro） | https://miro.com/app/board/uXjVEcAb1EM=/?share_link_id=466617672015 | 已完成，權限已開 |
 | 5 | 專案管理（Trello） | https://trello.com/b/Gvwtalu9 | 已完成，權限已開 |
 | 6 | 程式碼庫（GitHub） | https://github.com/01357159/Breakfast-System | 已完成 |
@@ -229,7 +234,7 @@ npm run preview
 - 線上 Google 登入需 Supabase 組織 Owner 設定 Site URL／Redirect URLs；`private.owners` 白名單已含 `01357159l@gmail.com`（另有 ericlin1010、raybelajarr、twjovan），目前設定仍為線上 demo blocker。
 - `/admin/*` 已一律導向 `/admin/dashboard` 正式 Google 登入 gate；`pages/owner1/*` 舊假登入檔案尚未刪除，待清理。
 - 月度統計（MAN-03）、店家套餐建立／編輯（MAN-04）、QR 圖像產生／桌號管理（MAN-06）與店家批次操作皆已實作。
-- `submit_guest_order` 目前信任顧客端傳入價格（僅驗證範圍，未依 `menuItemId` 重新定價），後端定價與佇列鎖待強化（SDD 設計議題）；修改訂單使用原裝置的收據，不變更原訂單編號及取餐時間。
+- `submit_guest_order` 與 `update_guest_order` 會檢查價格範圍，但尚未依伺服器菜單重新定價。修改訂單需要原下單裝置保存的收據。
 - NF-01（尖峰約 150 人同時使用）尚未壓測；NF-03／NF-04 在 Supabase 免費方案無自動備份，需人工定期備份並記錄日期。
 - 背景分頁 `document.hidden` 時 5 秒輪詢暫停，狀態同步可能延遲至回到前景。
 - `private._bak_20261217_*` 為先前臨時備份表，確認正式備份無誤後再移除（需團隊確認）。

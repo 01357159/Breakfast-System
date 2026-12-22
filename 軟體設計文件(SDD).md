@@ -258,7 +258,7 @@ flowchart LR
 | 共用工具 | `src/lib/*`、`src/utils/*` | Supabase client、圖片壓縮、通知與提示音、取餐倒數、按讚、我的最愛 |
 | 顧客端延伸模組 | `src/utils/orderNotify.js`、`pickupCountdown.js`、`likes.js`、`useLikes.js`、`favorites.js`；`src/data/menuOptions.js`、`orderHistory.js`、`pickupSlots.js`、`customerNav.js`；`src/reviews/reviewSummary.js` | 通知開關與提示音、取餐倒數、按讚與讚數、我的最愛、口味 key、近期訂單與再點一次、替代時段推薦、QR 導流、評論摘要 |
 | 資料庫 | `supabase/schema.sql`、`supabase/migrations/*` | Schema、RPC、權限與 16 支增量遷移（皆已提交，見 5.2.2） |
-| 測試 | `frontend/tests/*` | 30 檔 143 測項：結帳冪等、每日單號、POS、月度報表、批次操作、QR、權限與 RLS |
+| 測試 | `frontend/tests/*` | 33 檔 156 測項：結帳冪等、每日單號、POS、月度報表、批次操作、QR、權限與 RLS |
 
 ---
 
@@ -317,7 +317,7 @@ flowchart LR
 | IF-23 | QR 短網址路由 | React Router | 顧客瀏覽器 | 瀏覽器導覽 | `/t/:tableId`、`/takeout` | 重導向至 `/customer` | 桌邊碼鎖定桌號、外帶碼進入外帶流程 |
 | IF-24 | `guest_orders` | Supabase PostgreSQL | Menu（經 `orderService.customerOrders`） | RPC | `p_ids uuid[]`、`p_receipts text[]`（等長，最多 100 組） | 訂單 JSON 陣列 | 批次查詢多筆收據訂單，順序與傳入 `p_ids` 一致；舊的 `guest_order` 介面（IF-02）仍保留 |
 | IF-25 | `cancel_guest_order` | Supabase PostgreSQL | Menu（訂單狀態） | RPC | `p_id`、`p_receipt` | 訂單 JSON | 顧客以收據取消自己的 `pending` 訂單，狀態改為 `cancelled` |
-| IF-26 | `update_guest_order` | Supabase PostgreSQL | Menu（訂單修改，RPC 已備） | RPC | `p_id`、`p_receipt`、`p_items`、`p_note`（預設 null） | 訂單 JSON | 顧客修改 `pending` 訂單品項／備註；重驗品項並重算總額，非 pending 拒絕 |
+| IF-26 | `update_guest_order` | Supabase PostgreSQL | OrderEditor → Menu → orderService.updateGuestOrder | RPC | `p_id`、`p_receipt`、`p_items`、`p_note`（預設 null） | 訂單 JSON | 顧客修改 `pending` 訂單品項／備註；重驗品項並重算總額，非 pending 拒絕 |
 | IF-27 | `my_orders` | Supabase PostgreSQL | CustomerOrderProvider／ReviewBoard | RPC | 無 | 訂單 JSON 陣列 | 登入顧客查 `customer_id = auth.uid()` 的訂單，最多 100 筆，需 `account_role() = 'customer'` 且非店家 |
 | IF-28 | `set_payment_status` | Supabase PostgreSQL | OwnerApp（付款標記） | RPC | `p_id`、`p_status`（`UNPAID`／`PAID`） | `void` | 店家標記付款狀態；後端再次檢查 `is_owner()` |
 | IF-29 | `toggle_like` | Supabase PostgreSQL | Menu／ReviewBoard（經 `utils/likes.js`） | RPC | `p_target_key`、`p_client_id` | `{ liked, count }` | 按讚／取消按讚，目標 key 形式為 `menu:{id}`／`review:{id}`；未設定 Supabase 時用本機備援 |
@@ -465,6 +465,8 @@ flowchart LR
 - `public.cancel_guest_order(p_id, p_receipt)` 以訂單 ID＋收據雜湊定位，只接受 `pending` 訂單且必須是該收據本人；成功後將狀態改為 `cancelled`，不計入時段名額，與店家婉拒的 `rejected` 分開。
 - `public.update_guest_order(p_id, p_receipt, p_items, p_note)` 同樣只允許 `pending`，後端重新驗證每筆品項（含單品 note ≤50）並重算總額與整筆備註（≤100）；店家一接單進入 `accepted`／`making` 後即鎖定，顧客不能再取消或修改。
 - 「修改內容」使用獨立草稿。儲存時檢查最新菜單，再由 `orderService.updateGuestOrder` 以原收據呼叫 `update_guest_order`。放棄修改不送出請求，不影響購物車。
+- 草稿保留原訂單的餐點、數量、口味與備註，新增品項沿用點餐頁選項。離線、清空餐點、已下架或價格變更時不能直接儲存。若店家先接單，資料庫會拒絕更新。回應不明時先重新查詢訂單狀態。
+- 資料庫依傳入的單價與數量重算總額，保留訂單 ID、每日編號、建立時間與取餐時間。若未設定 Supabase，則更新本機同一筆待接單訂單。
 
 **外帶取餐序號**
 
@@ -503,7 +505,7 @@ flowchart LR
 **失敗回應範例與呼叫端處理**
 
 - 成功：`supabase.rpc('pickup_schedule')` 回傳 2.4 上方 JSON，`Menu`／`CartModal` 更新時段按鈕與 `remaining`。
-- 失敗（例如 Supabase 未設定或網路中斷）：`lib/supabase.rpc` 拋出 `Error('Supabase is not configured.')` 或網路錯誤；呼叫端退回本機時段／排程（`pickupService` 的備援），並在畫面提示「目前無法取得最新時段」。
+- 未設定 Supabase 時，`fetchPickupSchedule` 使用本機排程。已設定但 RPC 失敗時，點餐頁記錄排程錯誤，結帳確認時段失敗會中止送單。
 - 送出預約單時若名額已被搶走，則是 `submit_guest_order` 回傳 `P0001`／`「該時段已滿，請改選」`；`guestCheckout` 清除待送出狀態，`Menu` 顯示錯誤並重新呼叫 `pickup_schedule` 更新按鈕。
 
 ### 2.5 身分驗證與權限介面
@@ -546,6 +548,7 @@ flowchart LR
 | `reviews` | `getReviewComposerState({ user, isOwner, authError, orders })` | 身分與訂單 | 可評論狀態 | 決定顯示的提示與預設訂單 |
 | `auth` | `useAuth()` | 無 | AuthContext | 取得登入者與店家旗標 |
 | `orderService` | `cancelGuestOrder(orderId)` | 訂單 ID | 訂單 JSON | 以收據取消 `pending` 單；本機模式直接改 `localStorage` |
+| `orderService` | `updateGuestOrder(orderId, items, note)` | 原訂單 ID、品項、整筆備註 | 更新後的訂單 | 讀取原收據並呼叫 IF-26，未設定 Supabase 時更新本機訂單 |
 | `orderService` | `myOrders()` | 無 | 訂單陣列 | `my_orders` RPC；查登入顧客跨裝置訂單（最多 100 筆） |
 | `orderService` | `payGuestOrder(orderId)` | 訂單 ID | 訂單 JSON | `pay_guest_order` RPC；顧客模擬付款並補外帶取餐序號 |
 | `orderService` | `getActiveOrderCount()` | 無 | `integer` | `active_order_count` RPC（RPC 已備、前端未呼叫） |
@@ -558,7 +561,7 @@ flowchart LR
 | `likes` | `fetchLikeCounts(keys)`、`toggleLike(key)`、`getLikeClientId()` | `menu:{id}`／`review:{id}` key | `{ liked, count }`／計數表 | `like_counts`／`toggle_like` RPC，未設定 Supabase 時以 `localStorage` 備援 |
 | `useLikes` | `useLikes(keys)` | 一組目標 key | `{ likes, counts, toggle }` | 批次取得讚數、樂觀切換並同步遠端 |
 | `favorites` | `readFavorites()`、`saveFavorites(ids)`、`toggleFavorite(id, list)`、`filterFavoriteItems(items, ids)` | 餐點 ID、`localStorage` | 我的最愛 ID 陣列／篩選結果 | `FAVORITES_KEY = 'favorite_menu_ids'` |
-| `orderHistory` | `readRecentOrders()`、`addRecentOrders(orders)`、`buildReorderCart(order, items)`、`buildRestoreCart(order, items)`、`saveReorderCart()`、`restoreCartTarget()` | 訂單、菜單 | 最近 5 筆／可還原購物車 | 首頁「再點一次」與修改訂單載回購物車；略過下架／售完品項 |
+| `orderHistory` | `readRecentOrders()`、`addRecentOrders(orders)`、`buildReorderCart(order, items)`、`buildRestoreCart(order, items)`、`saveReorderCart()`、`restoreCartTarget()` | 訂單、菜單 | 最近 5 筆／可還原購物車 | 首頁「再點一次」載回購物車；略過下架／售完品項 |
 | `menuOptions` | `parseFlavorOptions(item)`、`cartItemKey(id, flavor)`、`parseCartItemKey(key)`、`itemDisplayName(name, flavor)`、`flavorFromOrderItemName()` | 餐點名稱／購物車 key | 口味選項、`id::flavor` key | 多口味分開計入購物車並能由歷史訂單還原 |
 | `menuData` | `MENU_COMBOS`、`mergeCombos(items)`、`isItemAvailable()`、`isItemSoldOut()`、`isComboAvailable(combo, items)` | 店家菜單 | 合併後菜單／可售性 | 套餐（`originalPrice`／`includes`／`tags`）與 `tags`／`isAvailable` 今日售完判斷 |
 | `pickupService` / `pickupSlots` | `findNextAvailableSlot(slots)`、`estimateWaitMinutes(count)`、`SLOT_MINUTES`、`SLOT_CAPACITY` | 排程時段、佇列數 | 最近空位時段／預估分鐘 | 排隊過長時推薦替代預約時段 |
@@ -620,7 +623,7 @@ flowchart TD
 **流程說明**
 
 1. `TableRedirect` 將 `/t/A-01` 轉為 `/customer?mode=dine-in&seat=A-01&tableId=A-01`，外帶碼轉 `/customer?mode=takeout`；QR 進入即鎖定模式與桌號。
-2. 菜單每 5 秒同步，斷線退回 `localStorage` 備用菜單。購物車以「取餐方式＋桌號」為 key，閒置 2 小時清除。
+2. 點餐頁可見時每 5 秒讀取菜單。首次讀取失敗時使用本機備用菜單，後續同步失敗保留上次載入的資料。購物車依取餐方式與桌號分開，閒置 2 小時清除。
 3. 開 CartModal 時重讀排程並每 15 秒更新；進行中達 10 筆顯示 UX 警示（非阻擋）。送出前再確認時段名額，額滿顯示「該時段已滿，請改選」。
 4. 成功才清空購物車，失敗保留。訂單彈窗每 5 秒輪詢（NF-06）。內用只走 ASAP；排隊警示僅非預約單。
 
@@ -796,7 +799,9 @@ sequenceDiagram
 | 網路中斷，但伺服器可能已建立訂單 | 保留 `pending` 收據，重試帶同一組 `p_id`／`p_receipt` | 成功後顯示原訂單，不會重複下單 |
 | 後端明確驗證失敗 | 清除 `pending` 狀態 | 顯示錯誤，購物車保留，可修正後重送 |
 | 預約時段在送出瞬間額滿 | 後端拒絕；前端重新讀取排程 | 「該時段已滿，請改選」 |
-| Supabase 未設定 | 顧客端使用本機菜單與 `localStorage` 訂單；店家端讀取本機訂單 | 可離線展示，但不跨裝置同步 |
+| 瀏覽器離線 | `watchConnection` 監聽 offline／online；點餐頁與其他頁面共用 `StatusBanner` | 顯示資料可能過期，停用送單與儲存修改。重新連線時，已設定 Supabase 的點餐頁等菜單同步成功才顯示已更新 |
+| 瀏覽器在線但讀取失敗 | 點餐頁重試菜單同步。其他頁以 `serviceNotice` 監看 `get_menu`、`owner_orders`、`my_orders`、`list_reviews`、`my_review_orders` 的狀態 0 或 5xx | 依 API 分別追蹤。相同讀取成功或最後一次失敗後 8 秒清除對應提示，不將權限錯誤視為離線 |
+| Supabase 未設定 | 顧客與店家使用本機資料 | 適合單機展示，不跨裝置同步。瀏覽器離線時仍停用送單 |
 | 菜單遠端讀取失敗 | 顧客端退回本機備用菜單，並顯示提示 | 仍可點餐，但可能不是最新菜單 |
 | 店家同時操作同一筆訂單 | 後端狀態機檢查失敗 | 「訂單狀態已變更，請重新整理」 |
 | 顧客清除瀏覽器資料 | 收據遺失，無法查詢或認領舊訂單 | 需聯絡店家協助 |
@@ -878,7 +883,8 @@ sequenceDiagram
 
 **取消與修改（MEN-13）**
 
-- 顧客只能取消 `pending` 訂單：前端 `orderService.cancelGuestOrder` 呼叫 `cancel_guest_order` 以收據驗證，寫入 `cancelled`；修改則先取消、再由 `buildRestoreCart` 把品項與備註放回購物車，顧客調整後重新送出，店家接單後即鎖定（詳見 2.3）。
+- 取消與修改分開處理。「取消訂單」呼叫 `cancel_guest_order`。已取消或已婉拒的訂單不再顯示預估完成時間。
+- 「修改內容」開啟 `OrderEditor`，原單繼續等待接單。「儲存修改」呼叫 `update_guest_order`，成功後再查詢狀態。若要放棄，只需關閉草稿。
 
 **評論延伸（REV-03／REV-04）**
 
@@ -1600,6 +1606,7 @@ classDiagram
         +getActiveOrderCount() Promise
         +claimReceiptOrders() Promise
         +cancelGuestOrder(orderId) Promise
+        +updateGuestOrder(orderId, items, note) Promise
         +myOrders() Promise
         +setPaymentStatus(orderId, status) Promise
         +statusLabel(status) string
@@ -1966,8 +1973,10 @@ npm test         # Node Test Runner + PGlite
 | `review-permissions.test.js` | 訪客收據、customer 身分、評論擁有權、店家回覆權限 |
 | `review-composer.test.js` | 單筆／多筆可評論訂單的顯示狀態與提示 |
 | `daily-order-no.test.js`、`pos-keypad.test.js`、`monthly-report.test.js`、`owner-batch.test.js`、`owner-auto-print.test.js`、`qr-history.test.js`、`auth-roles.test.js` 等 | 12/22 新增功能（每日單號、POS、月度報表、批次操作、列印提示、QR 清單、角色權限） |
+| `order-integration.test.js` | 建立、查詢、接單、取消、原單修改與修改限制 |
+| `connection-notice.test.js`、`service-notice.test.js` | 離線與恢復連線、同步失敗、讀取錯誤提示與清理 |
 
-> SRD 0.5 的全部功能測試（含 12/19 與 12/22 新增項目）見附錄 B；完整測試案例另見 `軟體測試文件(TD).md` v0.3。
+> 代表案例見附錄 B。完整案例與需求追溯見[測試文件](軟體測試文件(TD).md)，各環境的實測結果見[訂單整合測試](docs/order-integration.md)。
 
 ---
 
@@ -2189,7 +2198,7 @@ npm test         # Node Test Runner + PGlite
 | MEN-10 菜單標籤與今日售完 | 3.7、5.1.3、IF-08 | `menuData.js`（`tags`／`isAvailable`／`isItemSoldOut`）、`Menu.jsx` | 已實作 |
 | MEN-11 我的最愛收藏 | 3.7、5.3.2 | `utils/favorites.js`（`favorite_menu_ids`）、`Menu.jsx` | 已實作 |
 | MEN-12 預估取餐倒數 | 2.6、3.7 | `utils/pickupCountdown.js`（`getCountdownText`）、`Menu.jsx` | 已實作 |
-| MEN-13 訂單取消／修改 | 2.3、3.3、3.7 | `orderService.cancelGuestOrder`、`orderHistory.buildRestoreCart`、RPC `cancel_guest_order`／`update_guest_order` | 已實作（UI 以取消再點；`update_guest_order` RPC 已備、前端未接；伺服器端重新定價已決定但尚未實作） |
+| MEN-13 訂單取消／修改 | 2.3、3.3、3.7 | `OrderEditor`、`orderService.cancelGuestOrder`、`orderService.updateGuestOrder` | 已實作。IF-26 以原收據修改待接單訂單 |
 | MEN-14 排隊過長替代時段推薦 | 2.4、3.7、8.4 | `pickupSlots.findNextAvailableSlot`、`Menu.jsx` | 已實作 |
 | STA-03 狀態主動提醒 | 3.7、5.3.2 | `utils/orderNotify.js`、`CustomerOrderProvider.jsx`、`breakfast_notify_enabled` | 已實作 |
 | STA-04 多筆進行中訂單切換 | 3.7、4.2 | `CustomerOrderProvider.jsx`、`Menu.jsx`（訂單頁籤） | 已實作 |
@@ -2217,7 +2226,7 @@ npm test         # Node Test Runner + PGlite
 
 ## <span id="sddb">附錄 B：測試案例與結果報告</span>
 
-> 本附錄節錄代表性案例（10 項，編號同 TD `BF-TC-xxx`）；完整 30 個案例、需求追蹤與缺失報告見 `軟體測試文件(TD).md` v0.4 第 3、5、6 章（2026/12/22–23，30 檔 143 測項，內容一致）。案例取自 `frontend/tests/*.test.js` 與 2026/12/22–23 實際執行輸出。
+> 本附錄節錄 10 個案例。完整 33 個案例、需求追溯與缺失報告見 [TD](軟體測試文件(TD).md) 第 3、5、6 章。文件案例與測試執行器的測項數分開統計。
 
 ### B-1 代表性測試案例
 
@@ -2234,11 +2243,11 @@ npm test         # Node Test Runner + PGlite
 | BF-TC-023 | USR-01、MAN-07／2.5、8.16；`auth-roles.test.js` | PGlite；6 位使用者（email／google／facebook／github／owner／無 identity） | 查 `account_role`、`owner_accounts` | 四種 provider→customer；owners→owner；其餘 unclassified | `customer`×4、`unclassified`、`owner`；customer 查目錄被拒 | 通過 |
 | BF-TC-028 | MAN-02／5.1.3、8.7；`schema-migrations.test.js` | PGlite 全新安裝與既有環境 | 套用 `schema.sql` 再依序套用 16 支 migrations | 兩路徑結構一致且可重複套用 | 測項通過（真實 SQL） | 通過 |
 
-### B-2 執行結果報告（2026/12/22–23，Windows、Node v22.23.5，HEAD `e2c018a`）
+### B-2 執行結果報告（2026/12/23）
 
-> 含未提交的 `frontend/tests/pickup-schedule.test.js` 時區修正（23:30 後當日無時段→fallback 23:59／skip 容量段）。
+> 依 `fc2e51d` 原始碼快照重跑，Node.js v24.24.0。
 
-- `npm test`（`node --test tests/*.test.js`）：**30 個測試檔、143 個測項、143 通過、0 失敗、0 跳過**（約 22 秒）。
+- `npm test`：33 個測試檔，156 項通過，0 失敗，0 跳過。
 - `npm run lint`（`eslint .`）：exit code 0，無錯誤、無警告。
-- `npm run build`（`vite build`）：exit code 0、`165 modules transformed`；輸出 `dist/assets/egg-pancake-*.js 95.27 kB`、`burger-*.js 97.79 kB`、`toast-*.js 103.91 kB`、`index-BuNC4jEx.css 135.45 kB (gzip 19.44 kB)`、`index-BSrY1uF0.js 677.43 kB (gzip 200.96 kB)`；警告 `(!) Some chunks are larger than 500 kB after minification.`，不影響建置成功。
+- `npm run build`：Vite 8.3.4 成功建置，轉換 171 個模組。
 - 手動／Lighthouse（2026-12-19，線上站三頁）：a11y 1.0、Best Practices 1.0、SEO 1.0；手機 390px 與桌機 1000／1440／1920 手動實測無破版；毀損 `localStorage` 收據時 ErrorBoundary 顯示自救引導（手動案例見本附錄 B-3 與 TD 2.3）。
