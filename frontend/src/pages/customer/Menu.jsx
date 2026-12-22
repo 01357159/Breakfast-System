@@ -1,4 +1,4 @@
-import { createPortal } from 'react-dom';
+import { StatusBanner } from '../../components/ConnectionBanner';
 import { watchConnection } from './connectionNotice';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -376,6 +376,7 @@ export default function Menu() {
     let alive = true;
     let running = false;
 
+    let hasMenu = false;
     const notice = watchConnection(window, setConnection, syncMenu);
 
     async function syncMenu() {
@@ -389,6 +390,7 @@ export default function Menu() {
         if (!alive) return;
 
         applyMenu(remoteMenu);
+        hasMenu = true;
         setMenuLoadError('');
         notice.recovered();
       } catch (error) {
@@ -397,9 +399,12 @@ export default function Menu() {
         if (!alive) return;
 
         notice.failed();
-        // Supabase 讀取失敗時，暫時使用本機菜單
-        applyMenu(getMenu());
-        setMenuLoadError('目前無法同步最新菜單，顯示本機備用資料。');
+        // 避免暫時斷線時用備用菜單重整購物車。
+        if (!hasMenu) {
+          applyMenu(getMenu());
+          hasMenu = true;
+          setMenuLoadError('目前無法同步最新菜單，顯示本機備用資料。');
+        }
       } finally {
         running = false;
 
@@ -1234,20 +1239,7 @@ export default function Menu() {
 
   return (
     <div className="menu-container">
-      {connection && createPortal(
-        <div role="status" aria-live="polite" style={{
-          position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 6px)',
-          left: '50%', transform: 'translateX(-50%)', zIndex: 10000,
-          width: 'max-content', maxWidth: '90vw', boxSizing: 'border-box',
-          padding: '8px 14px', borderRadius: 12, pointerEvents: 'none',
-          background: connection === 'online' ? '#17613f' : '#823500',
-          color: 'white', fontSize: 14, textAlign: 'center',
-          boxShadow: '0 3px 12px #0002',
-        }}>
-          {connectionMessages[connection]}
-        </div>,
-        document.body
-      )}
+      <StatusBanner status={connection} message={connectionMessages[connection]} />
       
       {/* 1. 頂部導覽列 */}
       <div className="menu-header">

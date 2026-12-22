@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 
 // 引入顧客端與老闆端各自的主容器（或大檔案入口）
+import ConnectionBanner from './components/ConnectionBanner.jsx';
 import CustomerApp from './pages/customer/CustomerApp.jsx';
 import OwnerApp from './pages/owner/OwnerApp.jsx';
 import AuthProvider from './auth/AuthProvider.jsx';
@@ -17,6 +18,7 @@ function App() {
   return (
     
     <AuthProvider><Router>
+      <ConnectionBanner />
       <Routes>        
         <Route path="/login" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
