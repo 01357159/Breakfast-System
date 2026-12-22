@@ -581,6 +581,127 @@
   }
 }
 
+/* 批次操作列 */
+.owner-page .batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line, #eadfce);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface, #fffdf9);
+}
+
+.owner-page .batch-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--ink, #2a211b);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.owner-page .batch-select-all input,
+.owner-page .order-select {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--brand-strong, #b93a0b);
+  cursor: pointer;
+}
+
+.owner-page .batch-select-all input:disabled,
+.owner-page .order-select:disabled {
+  cursor: wait;
+}
+
+.owner-page .batch-count {
+  color: var(--ink-soft, #5c5046);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.owner-page .batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.owner-page .batch-actions button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong, #d9c7ae);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-raised, #ffffff);
+  color: var(--ink, #2a211b);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.owner-page .batch-actions .batch-accept {
+  background: var(--brand-strong, #b93a0b);
+  border-color: var(--brand-strong, #b93a0b);
+  color: #ffffff;
+}
+
+.owner-page .batch-actions .batch-reject {
+  background: var(--danger, #c92a2a);
+  border-color: var(--danger, #c92a2a);
+  color: #ffffff;
+}
+
+.owner-page .batch-actions .batch-complete {
+  background: var(--green, #2f7d4f);
+  border-color: var(--green, #2f7d4f);
+  color: #ffffff;
+}
+
+.owner-page .batch-actions button:hover:not(:disabled) {
+  filter: brightness(0.93);
+}
+
+.owner-page .batch-actions button:focus-visible,
+.owner-page .batch-select-all input:focus-visible,
+.owner-page .order-select:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
+}
+
+.owner-page .batch-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.owner-page .batch-message {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #f0b48c;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--brand-soft, #ffe8d4);
+  color: var(--brand-ink, #8c2f0a);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .owner-page .batch-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .owner-page .batch-actions button {
+    flex: 1 1 auto;
+  }
+}
+
 /* 廚房列印單：平常隱藏，只有 body.order-printing 且列印時顯示，黑白高對比。 */
 .order-print-sheet {
   display: none;

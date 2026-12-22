@@ -2,7 +2,6 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'rea
 
 // 引入顧客端與老闆端各自的主容器（或大檔案入口）
 import CustomerApp from './pages/customer/CustomerApp.jsx';
-import OwnerApp1 from './pages/owner1/OwnerApp.jsx';
 import OwnerApp from './pages/owner/OwnerApp.jsx';
 import AuthProvider from './auth/AuthProvider.jsx';
 
@@ -33,7 +32,7 @@ function App() {
 
         {/* ================= 4. 老闆端專區 (Owner) ================= */}
         {/* 包裹著所有老闆端的電腦版後台頁面與邏輯 */}
-        <Route path="/admin/*" element={<OwnerApp1 />} />
+        <Route path="/admin/*" element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="/admin/dashboard" element={<OwnerApp />} />
 
         {/* ================= 5. 404 頁面防護 ================= */}

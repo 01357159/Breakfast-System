@@ -35,6 +35,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-header-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
   min-width: 0;
 }
 
@@ -1512,6 +1523,16 @@
     font-size: 14px;
   }
 
+  .menu-header-tags {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+
+  .menu-header-tags::-webkit-scrollbar {
+    display: none;
+  }
+
   .menu-header-actions {
     flex-wrap: nowrap;
     gap: 4px;
@@ -1577,14 +1598,70 @@
 @media screen and (max-width: 540px) {
   .menu-header {
     padding: 12px 14px;
+    gap: 8px;
+  }
+
+  .menu-header-main,
+  .menu-header-actions {
+    flex-basis: 100%;
+  }
+
+  .menu-header-main {
+    gap: 6px;
+  }
+
+  .menu-title-text {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .menu-header-tags {
+    gap: 4px;
+  }
+
+  .menu-header-actions {
+    justify-content: center;
+    flex-wrap: nowrap;
+  }
+
+  .menu-mode-tag,
+  .menu-seat-tag {
+    font-size: 11px;
+    padding: 3px 7px;
+    flex-shrink: 0;
+  }
+
+  .menu-status-check-btn {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .menu-tabs-horizontal {
+    padding-right: 32px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+
+  .menu-tabs-horizontal.tabs-end {
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .menu-review-summary {
+    align-self: stretch;
     min-height: 44px;
     max-width: calc(100% - 24px);
-    margin: 8px 12px 4px auto;
+    margin: 8px 12px 4px;
     padding: 8px 14px;
+    justify-content: center;
     font-size: 13px;
+  }
+
+  .menu-review-summary-head {
+    justify-content: center;
   }
 
   .menu-review-summary .menu-review-count,

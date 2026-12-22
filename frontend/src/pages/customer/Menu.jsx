@@ -146,6 +146,7 @@ export default function Menu() {
   const [menuLoadError, setMenuLoadError] = useState('');
   const [searchText, setSearchText] = useState('');
   const [activeCategory, setActiveCategory] = useState(CUSTOMER_CATEGORIES[0]?.id || '');
+  const [tabsAtEnd, setTabsAtEnd] = useState(false);
   const storageKey = cartStorageKey(mode, seatNumber);
   const subStorageKey = subCartStorageKey(seatNumber);
   const [cart, setCart] = useState(() => loadCart(storageKey));
@@ -221,6 +222,29 @@ export default function Menu() {
   const pendingScrollRef = useRef('');
   // 桌機用滑鼠拖曳分類標籤列：記住起點與是否已超過拖曳門檻（避免誤觸 chip click）
   const tabDragRef = useRef({ active: false, pointerId: null, startX: 0, startScroll: 0, moved: false });
+
+  // 標籤列右緣漸層淡出：滾到最右（或沒有溢出）時取消，避免最後一顆被淡掉。
+  const syncTabsEnd = () => {
+    const el = tabsRef.current;
+    if (!el) return;
+    setTabsAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 2);
+  };
+
+  useEffect(() => {
+    syncTabsEnd();
+    const el = tabsRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', syncTabsEnd);
+      return () => window.removeEventListener('resize', syncTabsEnd);
+    }
+    const observer = new ResizeObserver(syncTabsEnd);
+    observer.observe(el);
+    window.addEventListener('resize', syncTabsEnd);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', syncTabsEnd);
+    };
+  }, []);
 
   // 桌機垂直滾輪轉為標籤列橫向捲動；需原生非 passive listener 才能 preventDefault 不讓頁面跟著滾。
   useEffect(() => {
@@ -1156,16 +1180,25 @@ export default function Menu() {
         <div className="menu-header-main">
           <button className="menu-back-btn" onClick={handleBackHome} title="回到首頁">←</button>
           <span className="menu-title-text">線上點餐系統</span>
+          <div className="menu-header-tags">
+            {isTakingOutSub ? (
+              <>
+                <span className="menu-mode-tag takeout">🥡 外帶子單</span>
+                <span className="menu-seat-tag">與內用主單分開結帳</span>
+              </>
+            ) : isTakeout ? (
+              <>
+                <span className="menu-mode-tag takeout">🥡 外帶</span>
+                {effectivePickupRef.trim() && (
+                  <span className="menu-seat-tag">{effectivePickupRef.trim()}</span>
+                )}
+              </>
+            ) : (
+              <span className="menu-seat-tag">桌號：{seatNumber}</span>
+            )}
+          </div>
         </div>
         <div className="menu-header-actions">
-          <span className={`menu-mode-tag ${isTakeout || isTakingOutSub ? 'takeout' : 'dine-in'}`}>
-            {isTakingOutSub ? '🥡 外帶子單' : (isTakeout ? '🥡 外帶' : '🍽️ 內用')}
-          </span>
-          <span className="menu-seat-tag">
-            {isTakingOutSub
-              ? '與內用主單分開結帳'
-              : (isTakeout ? (effectivePickupRef.trim() || '外帶') : `桌號：${seatNumber}`)}
-          </span>
           {!isTakeout && !isTakingOutSub && (
             <button className="menu-status-check-btn" onClick={openTakeoutSubOrder}>
               🥡 加點外帶
@@ -1199,8 +1232,9 @@ export default function Menu() {
       </div>
 
       <div
-        className="menu-tabs-horizontal"
+        className={`menu-tabs-horizontal${tabsAtEnd ? ' tabs-end' : ''}`}
         ref={tabsRef}
+        onScroll={syncTabsEnd}
         onPointerDown={handleTabsPointerDown}
         onPointerMove={handleTabsPointerMove}
         onPointerUp={endTabsDrag}

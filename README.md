@@ -2,7 +2,7 @@
 
 校園周邊早餐店的輕量級點餐與營運管理系統：顧客掃 QR Code 內用／外帶點餐，店家在後台即時接單、更新狀態與管理菜單。前端採 React 19 + Vite，後端用 Supabase（PostgreSQL／RPC／RLS／Storage），部署於 Vercel。
 
-> 本檔案是**專案層級總覽**；前端操作細節見 [`frontend/README.md`](frontend/README.md)，資料庫 schema／migrations／備份見 [`supabase/README.md`](supabase/README.md)。文件以 2026-12-19 的程式與線上現況為準。
+> 本檔案是**專案層級總覽**；前端操作細節見 [`frontend/README.md`](frontend/README.md)，資料庫 schema／migrations／備份見 [`supabase/README.md`](supabase/README.md)。文件以 2026-12-22 的程式與線上現況為準。
 
 ---
 
@@ -35,9 +35,11 @@
 ### 顧客端（已完成）
 
 - 掃 QR Code 進入（`/t/:tableId`、`/takeout`），內用／外帶分流；外帶填寫取餐人姓名叫號。
-- 菜單瀏覽、搜尋、分類跳轉；我的最愛、餐點標籤（招牌／素食等）、今日售完標示。
+- 菜單瀏覽、搜尋、分類跳轉；我的最愛、餐點標籤（招牌／素食等）、今日售完標示；手機菜單頁排版（頂部兩行、分類右緣淡出、評價摘要整條置中）。
 - 套餐組合顯示（內含品項、原價刪除線、優惠價），可加入購物車結帳。
-- 單品備註／口味客製（加蛋、去冰）與整筆訂單備註，店家端同步顯示。
+- 每日簡單單號（`#1`、`#2`…，DB `daily_no`＋`private.daily_counters`）、後台列印單。
+- 客製化選項：飲料合併＋容量／甜度／冰塊、食物加料、單品備註與整筆訂單備註，店家端同步顯示。
+- POS 收款頁：現金／電子支付／信用卡、找零。
 - 取餐時間：盡快／預約時段；尖峰排隊過長時推薦替代時段並一鍵改為預約。
 - 訂單狀態 5 秒輪詢同步、Web Notification 主動通知與提示音、預估取餐倒數、付款狀態。
 - 多筆進行中訂單頁籤切換、pending 訂單取消／修改、最近訂單與「再點一次」。
@@ -46,10 +48,11 @@
 
 ### 店家端（已完成）
 
-- Google 白名單登入，後台即時接單。
-- 訂單狀態（接受／婉拒／完成等，含 `making`／`cancelled`）與付款狀態切換。
-- 菜單管理：新增／修改／下架、圖片上傳（Storage）、標籤與今日售完設定；評論回覆。
-- QR 連結列表、複製與列印。
+- Google 白名單登入（`/admin/*` 一律導向 `/admin/dashboard`），後台即時接單；首頁 logo 3 秒內連點 5 下為隱藏後台入口。
+- 訂單狀態（接受／婉拒／完成等，含 `making`／`cancelled`）與付款狀態切換；「新訂單」批次接受／批次婉拒、「製作中」批次完成（逐筆呼叫 `setOrderStatus`，部分失敗保留失敗者勾選並提示）。
+- 菜單管理：新增／修改／下架、圖片上傳（Storage）、標籤與今日售完設定；店家建立／編輯套餐內容與優惠價；評論回覆。
+- 月度統計：月份切換、`monthly_report` RPC、圖表與熱門餐點。
+- QR Code 產生器：輸入桌號產生／列印／下載／複製 QR 圖像；QR 連結列表。
 
 > 尚未完成、不視為已交付的項目見下方「已知限制與後續改善」。
 
@@ -67,8 +70,8 @@
 ```
 Breakfast_System/
 ├── frontend/               # Vite + React 前端
-│   ├── src/                # 頁面（customer / owner / owner1）、元件、data service、auth、reviews
-│   ├── tests/              # 15 個測試檔（node:test + PGlite schema 測試）
+│   ├── src/                # 頁面（customer / owner / owner1 舊檔待刪）、元件、data service、auth、reviews
+│   ├── tests/              # 21 個測試檔（node:test + PGlite schema 測試）
 │   ├── public/             # robots.txt 等靜態檔
 │   ├── .env.example        # 環境變數範本（publishable key，不含密鑰）
 │   └── vercel.json         # SPA rewrite
@@ -135,7 +138,7 @@ npm run preview
 
 | 措施 | 做法 | 如何驗證 |
 |------|------|---------|
-| 自動化測試 | `npm test`：`frontend/tests/` 15 檔、`node:test` + PGlite 記憶體 Postgres 驗證 schema／migrations 與 RPC 行為 | 49→59 項全數通過（59/59） |
+| 自動化測試 | `npm test`：`frontend/tests/` 21 檔、`node:test` + PGlite 記憶體 Postgres 驗證 schema／migrations、RPC 與批次操作行為 | 84 項全數通過（84/84） |
 | 靜態檢查 | `npm run lint`（ESLint） | 0 errors |
 | 建置檢查 | `npm run build`（Vite） | 成功產出 `dist/` |
 | PR 前三大指令 | 每位組員合併前跑 `npm test`／`npm run lint`／`npm run build`，貼指令結尾於 PR | `團隊分工.md` 分流原則 |
@@ -181,14 +184,15 @@ npm run preview
 - **a11y／SEO 修正**：main landmark、meta description、`robots.txt`、`<html lang="zh-Hant">`、icon aria-label、review summary 按鈕以內容取得可達名稱。
 - **品質收尾**：Modal Esc／`role`、ErrorBoundary、空購物車提示、收據毀損自救、再點覆蓋確認。
 - **文件與簡報**：SDD v1.3、SRD v0.4、README／`.env.example`／`supabase/README.md`、PPT 大綱與 `.pptx` 更新。
-- **測試**：補 `customer-polish.test.js` 等，測試數達 59/59 通過。
+- **測試**：補 `customer-polish.test.js`、`owner-batch.test.js` 等，測試數達 84/84 通過。
+- **本輪新增功能**：每日簡單單號、後台列印單、POS 收款頁、菜單客製化選項、QR Code 產生器、隱藏後台入口、手機菜單頁排版修正、店家批次操作、月度統計、店家套餐編輯、QR 圖像產生。
 
 ### 已知待辦（尚未完成）
 
-- **Supabase Owner 設定**：Authentication → URL Configuration 加入正式 Redirect URL（`https://breakfast-system-red.vercel.app/**`），並把使用的 Google 帳號加入 `private.owners` 白名單；目前一般 Developer 無法改。
-- **正式環境登入**：隐藏／調整 owner 本機 demo 登入（`owner1` 舊假登入 `admin/1234` gate），改走正式 Google 白名單流程。
-- **店組員待辦**：月度統計（MAN-03）、店家建立／編輯套餐（MAN-04）、QR 圖像產生與桌號管理（MAN-06）。
-- **後端強化**：`submit_guest_order` 改由伺服端依 `menuItemId` 定價（目前僅驗證傳入 `price` 範圍）、尖峰訂單佇列鎖；NF-01 同時約 150 人壓力測試尚未驗證。
+- **Supabase Owner 設定**：Authentication → URL Configuration 由組織 Owner（`rayhanvin5@gmail.com`）設定 Site URL／Redirect URLs（`https://breakfast-system-red.vercel.app/**`），目前一般 Developer 無法改，為線上 Google 登入 blocker；`private.owners` 白名單已含 `01357159l@gmail.com`（另有 ericlin1010、raybelajarr、twjovan）。
+- **舊檔清理**：`pages/owner1/*` 舊假登入檔案尚未刪除（目前 `/admin`、`/admin/login` 等 `/admin/*` 已一律導向 `/admin/dashboard`，改走正式 Google 登入 gate）。
+- **後端強化**：`submit_guest_order` 改由伺服端依 `menuItemId` 定價（目前仍信任前端傳入價格，僅驗證範圍）、尖峰訂單佇列鎖；顧客「修改訂單」目前為取消原單後放回購物車重送，`update_guest_order` RPC 已存在但前端未接。
+- **非功能需求驗證**：NF-01 同時約 150 人壓力測試尚未驗證；NF-03／NF-04 在 Supabase 免費方案無自動備份，需人工定期備份並記錄日期；`private._bak_20261217_*` 備份表待確認移除。
 
 ---
 
@@ -212,10 +216,10 @@ npm run preview
 
 ## ⚠️ 已知限制與後續改善
 
-- 線上 Google 登入與店家白名單需 Supabase 組織 Owner 設定 Redirect URL 與 `private.owners`，目前為線上 demo blocker。
-- 正式環境仍可見 owner 本機 demo 登入，需移除或隱藏。
-- 月度統計、店家套餐建立、QR 圖像／桌號管理尚未實作（見 SRD MAN-03／MAN-04／MAN-06）。
-- `submit_guest_order` 目前信任顧客端傳入價格（僅驗證範圍），後端定價與佇列鎖待強化（SDD 設計議題）。
+- 線上 Google 登入需 Supabase 組織 Owner 設定 Site URL／Redirect URLs；`private.owners` 白名單已含 `01357159l@gmail.com`（另有 ericlin1010、raybelajarr、twjovan），目前設定仍為線上 demo blocker。
+- `/admin/*` 已一律導向 `/admin/dashboard` 正式 Google 登入 gate；`pages/owner1/*` 舊假登入檔案尚未刪除，待清理。
+- 月度統計（MAN-03）、店家套餐建立／編輯（MAN-04）、QR 圖像產生／桌號管理（MAN-06）與店家批次操作皆已實作。
+- `submit_guest_order` 目前信任顧客端傳入價格（僅驗證範圍，未依 `menuItemId` 重新定價），後端定價與佇列鎖待強化（SDD 設計議題）；顧客「修改訂單」為取消原單後放回購物車重送，`update_guest_order` RPC 已存在但前端未接。
 - NF-01（尖峰約 150 人同時使用）尚未壓測；NF-03／NF-04 在 Supabase 免費方案無自動備份，需人工定期備份並記錄日期。
-- 背景分頁 `document.hidden` 時輪詢暫停，狀態同步可能延遲至回到前景。
+- 背景分頁 `document.hidden` 時 5 秒輪詢暫停，狀態同步可能延遲至回到前景。
 - `private._bak_20261217_*` 為先前臨時備份表，確認正式備份無誤後再移除（需團隊確認）。

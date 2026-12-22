@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatOrderNo, isPaidOrder, normalizeOrderType, shortOrderId } from '../../data/orderTypes';
+import { setOrderStatus } from '../../data/orderService';
+import { runBatchStatusUpdate } from './batchOrderStatus';
 import './css/Order.css';
+
+const BATCH_ACTIONS = [
+  { id: 'accept', label: '批次接受', status: 'accepted', from: ['pending'] },
+  { id: 'reject', label: '批次婉拒', status: 'rejected', from: ['pending'], confirm: true },
+  { id: 'complete', label: '批次完成', status: 'completed', from: ['accepted', 'making'] },
+];
 
 const ORDER_TABS = [
   { id: 'pending', label: '新訂單' },
@@ -222,6 +230,9 @@ export default function Order({
   const [submitted, setSubmitted] = useState(false);
   const [payFailed, setPayFailed] = useState(false);
   const [printOrder, setPrintOrder] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchMessage, setBatchMessage] = useState('');
   const printingRef = useRef(false);
   const safeTypeFilter = typeFilter || 'all';
 
@@ -307,6 +318,76 @@ export default function Order({
     return typeOrders.filter((order) => matchesTab(order, status)).length;
   }
 
+  // 只在目前分頁的訂單範圍內選取，切換分頁或篩選時清空
+  const visibleIds = filteredOrders.map((order) => order.orderId);
+  const selectedVisibleIds = selectedIds.filter((id) => visibleIds.includes(id));
+  const allSelected = visibleIds.length > 0 && selectedVisibleIds.length === visibleIds.length;
+  // 只有新訂單與製作中分頁提供批次操作，其他分頁不顯示勾選框
+  const isBatchTab = activeOrderTab === 'pending' || activeOrderTab === 'accepted';
+  const batchActions = BATCH_ACTIONS.filter((action) => action.from.includes(activeOrderTab));
+
+  function changeOrderTab(tabId) {
+    setActiveOrderTab(tabId);
+    setSelectedIds([]);
+    setBatchMessage('');
+  }
+
+  function changeTypeFilter(filterId) {
+    setTypeFilter?.(filterId);
+    setSelectedIds([]);
+    setBatchMessage('');
+  }
+
+  function toggleOrder(id) {
+    if (batchBusy) return;
+    setSelectedIds((previous) => {
+      const next = new Set(previous.filter((value) => visibleIds.includes(value)));
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return [...next];
+    });
+  }
+
+  function toggleAll() {
+    if (batchBusy) return;
+    setSelectedIds(allSelected ? [] : visibleIds);
+  }
+
+  async function handleBatchAction(action) {
+    if (batchBusy) return;
+    const targets = filteredOrders.filter(
+      (order) => selectedVisibleIds.includes(order.orderId) && action.from.includes(order.status),
+    );
+    if (targets.length === 0) return;
+    if (action.confirm && !window.confirm(`確定要${action.label} ${targets.length} 筆訂單嗎？`)) return;
+
+    setBatchBusy(true);
+    setBatchMessage('');
+    try {
+      const result = await runBatchStatusUpdate(
+        targets.map((order) => order.orderId),
+        action.status,
+        setOrderStatus,
+      );
+      if (result.succeeded.length > 0) await refreshOrders();
+      if (result.failed.length > 0) {
+        // 只保留失敗的訂單被選取，讓店主可直接重試
+        setSelectedIds(result.failed.map((item) => item.orderId));
+        const failedText = result.failed
+          .map((item) => {
+            const order = orders.find((entry) => entry.orderId === item.orderId);
+            return `${order ? formatOrderNo(order) : item.orderId}（${item.message}）`;
+          })
+          .join('、');
+        setBatchMessage(`${action.label}部分失敗：${failedText}`);
+      } else if (!result.skipped) {
+        setSelectedIds([]);
+      }
+    } finally {
+      setBatchBusy(false);
+    }
+  }
+
   const activeTabLabel = ORDER_TABS.find((tab) => tab.id === activeOrderTab)?.label || '';
   const typeLabel = safeTypeFilter === 'takeout' ? '外帶' : safeTypeFilter === 'dine-in' ? '內用' : '';
   const emptyText = orders.length === 0
@@ -346,7 +427,7 @@ export default function Order({
               key={tab.id}
               type="button"
               className={activeOrderTab === tab.id ? 'active' : ''}
-              onClick={() => setActiveOrderTab(tab.id)}
+              onClick={() => changeOrderTab(tab.id)}
             >
               {tab.label}（{getOrderCount(tab.id)}）
             </button>
@@ -359,7 +440,7 @@ export default function Order({
               key={filter.id}
               type="button"
               className={safeTypeFilter === filter.id ? 'active' : ''}
-              onClick={() => setTypeFilter?.(filter.id)}
+              onClick={() => changeTypeFilter(filter.id)}
             >
               {filter.label}
             </button>
@@ -371,13 +452,60 @@ export default function Order({
       {filteredOrders.length === 0 ? (
         <p className="empty-message">{emptyText}</p>
       ) : (
-        filteredOrders.map((order) => {
-          const orderType = orderTypeOf(order);
-          const paid = isPaidOrder(order);
-          return (
-            <article className="order-card" key={order.orderId}>
-              <div className="order-card-heading">
-                <h3>{formatOrderNo(order)}</h3>
+        <>
+          {isBatchTab && (
+            <div className="batch-bar" role="group" aria-label="批次操作">
+              <label className="batch-select-all">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  disabled={batchBusy}
+                  onChange={toggleAll}
+                  aria-label="全選或取消全選目前分頁訂單"
+                />
+                全選/取消全選
+              </label>
+              <span className="batch-count">已選 {selectedVisibleIds.length} 筆</span>
+              <div className="batch-actions">
+                {batchActions.map((action) => (
+                  <button
+                    key={action.id}
+                    type="button"
+                    className={`batch-button batch-${action.id}`}
+                    disabled={batchBusy || selectedVisibleIds.length === 0}
+                    aria-label={`${action.label}已選取的 ${selectedVisibleIds.length} 筆訂單`}
+                    onClick={() => handleBatchAction(action)}
+                  >
+                    {batchBusy ? `${action.label}中…` : action.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {batchMessage && (
+            <p className="batch-message" role="alert">
+              {batchMessage}
+            </p>
+          )}
+
+          {filteredOrders.map((order) => {
+            const orderType = orderTypeOf(order);
+            const paid = isPaidOrder(order);
+            return (
+              <article className="order-card" key={order.orderId}>
+                <div className="order-card-heading">
+                  {isBatchTab && (
+                    <input
+                      type="checkbox"
+                      className="order-select"
+                      checked={selectedVisibleIds.includes(order.orderId)}
+                      disabled={batchBusy}
+                      onChange={() => toggleOrder(order.orderId)}
+                      aria-label={`選取訂單 ${formatOrderNo(order)}`}
+                    />
+                  )}
+                  <h3>{formatOrderNo(order)}</h3>
                 <span className={`order-type-badge ${orderType}`}>
                   {orderType === 'takeout' ? '外帶' : '內用'}
                 </span>
@@ -508,7 +636,8 @@ export default function Order({
               </div>
             </article>
           );
-        })
+        })}
+        </>
       )}
 
       {printOrder && createPortal(
