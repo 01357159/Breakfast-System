@@ -1468,7 +1468,11 @@ export default function Menu() {
               onClick={() => setIsCartOpen(true)}
             >
               <span className="menu-cart-info">
-                <span>🛒 {isTakingOutSub ? '外帶子單已選' : '已選'} <b>{totalCount}</b> 份</span>
+                <span className="menu-cart-count">
+                  <span className="menu-cart-label-full">🛒 {isTakingOutSub ? '外帶子單已選' : '已選'}</span>
+                  <span className="menu-cart-label-short">🛒 {isTakingOutSub ? '外帶子單' : '已選'}</span>{' '}
+                  <b>{totalCount}</b> 份
+                </span>
                 <span className="menu-total-price">總計 NT$ {totalPrice}</span>
               </span>
               <span className="menu-checkout-btn">

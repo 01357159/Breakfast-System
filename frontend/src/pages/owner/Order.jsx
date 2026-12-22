@@ -651,14 +651,6 @@ export default function Order({
         </p>
 
         <div className="order-actions">
-          <button
-            type="button"
-            className="print-button"
-            onClick={() => handlePrint(order)}
-          >
-            🖨️ 列印單
-          </button>
-
           {paid ? (
             <button
               type="button"
@@ -678,8 +670,18 @@ export default function Order({
             </button>
           )}
 
+          <button
+            type="button"
+            className="print-button"
+            onClick={() => handlePrint(order)}
+          >
+            🖨️ 列印單
+          </button>
+
           {order.status === 'pending' && (
             <>
+              {/* 結帳與拒絕鍵對角錯開（列印在拒絕上方），也把拒絕鍵用分隔線隔開，降低誤觸 */}
+              <span className="order-actions-divider" aria-hidden="true" />
               <button
                 type="button"
                 disabled={busyOrder === order.orderId}
@@ -693,9 +695,10 @@ export default function Order({
                 type="button"
                 disabled={busyOrder === order.orderId}
                 className="reject-button"
-                onClick={() =>
-                  updateStatus(order.orderId, 'rejected')
-                }
+                onClick={() => {
+                  if (!window.confirm(`確定要拒絕訂單 ${formatOrderNo(order)} 嗎？`)) return;
+                  updateStatus(order.orderId, 'rejected');
+                }}
               >
                 拒絕訂單
               </button>

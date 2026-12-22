@@ -169,7 +169,7 @@ test('notify sound falls back silently when audio unsupported or failing', () =>
 
 test('buildOrderNotification prefers dailyNo and falls back to short order id', () => {
   assert.deepEqual(buildOrderNotification({ dailyNo: 5, orderId: 'uuid-1234', status: 'ACCEPTED' }), {
-    title: '訂單 #5 狀態更新',
+    title: '訂單 D05 狀態更新',
     body: '最新狀態：已接單',
   });
   const fallback = buildOrderNotification({ orderId: 'abc12345', status: 'DONE' });
@@ -192,7 +192,7 @@ test('notifyOrderUpdate uses service worker showNotification when granted', asyn
     notifyOrderUpdate({ orderId: 'order-1', dailyNo: 7, status: 'DONE' });
     await flushTasks();
     assert.equal(shown.length, 1);
-    assert.equal(shown[0].title, '訂單 #7 狀態更新');
+    assert.equal(shown[0].title, '訂單 D07 狀態更新');
     assert.equal(shown[0].options.body, '最新狀態：已完成');
     assert.equal(shown[0].options.icon, '/icon.png');
     assert.equal(shown[0].options.badge, '/icon.png');

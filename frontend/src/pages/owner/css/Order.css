@@ -287,9 +287,17 @@
   margin-top: 14px;
 }
 
-/* 奇數顆按鈕（例如 3 顆）最後一顆跨兩欄，避免孤兒掉行 */
-.owner-page .order-actions button:last-child:nth-child(odd) {
+/* 奇數顆按鈕（例如 3 顆）最後一顆跨兩欄，避免孤兒掉行；分隔線 span 不計入按鈕數 */
+.owner-page .order-actions button:last-child:nth-of-type(odd) {
   grid-column: 1 / -1;
+}
+
+/* 破壞性操作列上方的分隔線 */
+.owner-page .order-actions .order-actions-divider {
+  grid-column: 1 / -1;
+  height: 0;
+  margin-top: 4px;
+  border-top: 1px solid var(--line, #eadfce);
 }
 
 .owner-page .order-actions button {
@@ -351,17 +359,18 @@
   }
 }
 
+/* 拒絕是破壞性操作：紅框紅字但不填滿，視覺上不搶過主要按鈕 */
 .owner-page .order-actions .reject-button {
-  background: var(--danger, #c92a2a);
+  background: var(--surface-raised, #ffffff);
   border-color: var(--danger, #c92a2a);
-  color: #ffffff;
+  color: var(--danger, #c92a2a);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .owner-page .order-actions .reject-button:hover:not(:disabled) {
-    background: #a61e1e;
-    border-color: #a61e1e;
-    color: #ffffff;
+    background: #fdecec;
+    border-color: var(--danger, #c92a2a);
+    color: var(--danger, #c92a2a);
   }
 }
 
@@ -539,8 +548,9 @@
 
 /* 收款結帳付款頁 */
 .owner-page .payment-page {
-  max-width: 960px;
-  margin: 0 auto;
+  max-width: none;
+  width: 100%;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
@@ -874,6 +884,8 @@
 }
 
 .owner-page .payment-success {
+  max-width: 640px;
+  margin: 0 auto;
   padding: 32px 20px;
   border: 1px solid var(--line, #eadfce);
   border-radius: var(--radius-md, 12px);

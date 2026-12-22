@@ -35,9 +35,11 @@ create table private.orders (
   daily_no integer,
   created_at timestamptz not null default now()
 );
-create table private.daily_counters (
-  day date primary key,
-  last_no integer not null
+create table private.daily_type_counters (
+  day date not null,
+  order_type text not null check (order_type in ('dine-in','takeout')),
+  last_no integer not null,
+  primary key (day, order_type)
 );
 create index orders_customer_idx on private.orders(customer_id);
 create index orders_created_idx on private.orders(created_at desc);
@@ -76,10 +78,10 @@ alter table private.reviews enable row level security;
 alter table private.replies enable row level security;
 alter table private.menu_document enable row level security;
 alter table private.likes enable row level security;
-alter table private.daily_counters enable row level security;
+alter table private.daily_type_counters enable row level security;
 revoke all on private.owners, private.orders, private.reviews, private.replies from public, anon, authenticated;
 revoke all on private.menu_document, private.likes from public, anon, authenticated;
-revoke all on private.daily_counters from public, anon, authenticated;
+revoke all on private.daily_type_counters from public, anon, authenticated;
 
 -- Privileged implementation functions live outside the exposed API schema.
 -- Each checks its own caller; public wrappers are SECURITY INVOKER.
@@ -258,8 +260,10 @@ begin
     p_pickup := to_char(private.pickup_estimate() at time zone 'Asia/Taipei','HH24:MI');
   end if;
   v_day := (now() at time zone 'Asia/Taipei')::date;
-  insert into private.daily_counters(day,last_no) values (v_day,1)
-    on conflict (day) do update set last_no = private.daily_counters.last_no + 1
+  insert into private.daily_type_counters(day, order_type, last_no)
+    values (v_day, p_type, 1)
+    on conflict (day, order_type) do update
+      set last_no = private.daily_type_counters.last_no + 1
     returning last_no into v_daily_no;
   insert into private.orders(
     id,receipt_hash,seat,pickup_time,order_type,pickup_type,pickup_ref,order_note,items,total,

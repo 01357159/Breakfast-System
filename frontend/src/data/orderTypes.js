@@ -101,8 +101,11 @@ export function shortOrderId(id) {
   return stripped ? `#${stripped.slice(-6)}` : '';
 }
 
-// 後端每日序號優先（#1、#2…），舊資料或尚未回傳 dailyNo 時退回短 id。
+// 每日序號依取餐方式分開：內用 Dine-in D01、外帶 Takeout T01（至少兩位），舊資料退回短 id。
 export function formatOrderNo(order) {
-  if (order?.dailyNo != null) return `#${order.dailyNo}`;
+  if (order?.dailyNo != null) {
+    const prefix = normalizeOrderType(order.orderType ?? order.mode) === ORDER_TYPE.TAKEOUT ? 'T' : 'D';
+    return `${prefix}${String(order.dailyNo).padStart(2, '0')}`;
+  }
   return shortOrderId(order?.orderId);
 }
