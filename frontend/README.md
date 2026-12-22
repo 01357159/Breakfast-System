@@ -82,7 +82,8 @@ npm run dev
 | `/takeout` | 外帶 QR Code 進入，導向 `/customer?mode=takeout` |
 | `/customer/menu` | 菜單／我的最愛／評論摘要 |
 | `/customer/reviews` | 評論列表與撰寫 |
-| `/admin/dashboard` | 店家後台（Google 白名單登入） |
+| `/admin/dashboard` | 店家後台（店家白名單登入） |
+| `/login`、`/signup`、`/forgot-password` | 登入、註冊與重設密碼 |
 
 ### 顧客端（已完成）
 
@@ -95,11 +96,11 @@ npm run dev
 * **多筆進行中訂單頁籤**切換（如內用／外帶子單）、**預估取餐倒數**、付款狀態（未付款／已付款）。
 * **pending 訂單取消／修改**；最近訂單紀錄與**再點一次**、上次訂單／倒數提示。
 * 評論：**1–5 星**、上限 1000 字；**篩選／排序**、**按讚與讚數**、店家回覆。
-* **身分登入／認領**：Google 登入後可跨裝置查詢自己的訂單紀錄。
+* **身分登入／認領**：使用電子郵件、Google、Facebook 或 GitHub 登入後可跨裝置查詢自己的訂單紀錄。
 
 ### 店家端（已完成）
 
-* Google 登入（白名單制），後台即時接單。
+* 店家白名單登入，後台即時接單。帳號分類可依角色及登入方式篩選。
 * 訂單狀態（接受／婉拒／完成等）與**付款狀態切換**。
 * 菜單管理：新增／修改／下架、圖片上傳（Storage）、標籤與今日售完設定；評論回覆。
 * QR 連結列表、複製與列印。
@@ -109,7 +110,7 @@ npm run dev
 * **月度統計**（月營收／訂單數／熱門餐點，MAN-03；目前僅有今日營收）。
 * **店家建立／編輯套餐**（MAN-04；目前僅顧客端顯示與結帳）。
 * **QR 圖像產生與桌號管理**（MAN-06；目前為短網址列表／複製／列印）。
-* **Google 白名單與 Supabase Redirect URL 設定**須由組織 Owner 完成（見下方章節）。
+* **Supabase 登入供應商與 Redirect URL 設定**需由具備專案管理權限的人員完成（見下方章節）。
 
 ---
 
@@ -146,7 +147,7 @@ npm run dev
 
 各檔皆使用 `create or replace`／`if not exists`，可重複套用。部署後請確認 Supabase Storage 有 `menu-images` public bucket 與店家限定的寫入 policy（`20261218_menu_storage.sql` 會建立）。
 
-> 目前實際線上的 Supabase 專案已套用上述全部 migrations（含 `20261219_customer_features.sql`）。
+> 請核對線上 migration 紀錄，依檔名套用尚未執行的檔案，包含 `20261222_roles_and_accounts.sql`。
 
 ---
 
@@ -164,23 +165,12 @@ VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 
 ---
 
-## 🔐 Supabase Auth / Google 登入
+## 🔐 Supabase Auth
 
-1. Supabase 控制台 → **Authentication → Providers** 啟用 **Google**（填入 Google OAuth client ID / secret）。
-2. **Authentication → URL Configuration**：
-   - Site URL：`https://breakfast-system-red.vercel.app`
-   - Redirect URLs 新增：
-     - `https://breakfast-system-red.vercel.app/**`
-     - `http://localhost:5173/**`
-3. 店家白名單存於 `private.owners`。先讓該 Google 帳號登入一次（讓 `auth.users` 產生紀錄），再由管理員在 SQL Editor 執行：
-
-```sql
-insert into private.owners(user_id)
-select id from auth.users where email='your-owner@example.com'
-on conflict do nothing;
-```
-
-> 白名單與 Redirect URL 設定需由 Supabase 組織 Owner 操作；一般 Developer 角色無法修改。
+1. 在 **Authentication → Providers** 啟用 Email、Google、Facebook、GitHub。各社群平台的 OAuth 應用程式需使用 Supabase 顯示的 Callback URL，並將憑證填入 Supabase。
+2. 在 **Authentication → URL Configuration** 設定 Site URL 為 `https://breakfast-system-red.vercel.app`，並加入 Redirect URLs `https://breakfast-system-red.vercel.app/**` 和 `http://localhost:5173/**`。其他部署網域需另外加入。
+3. 建議啟用 Email 信箱驗證並設定正式寄信服務。驗證與密碼重設連結需在發起操作的瀏覽器開啟。
+4. 先套用資料庫 migration，再部署前端。店家權限由 `private.owners` 白名單決定，其他支援的登入身分預設為顧客。詳細查詢與授權方式請見 [Supabase 維運說明](../supabase/README.md)。
 
 ---
 

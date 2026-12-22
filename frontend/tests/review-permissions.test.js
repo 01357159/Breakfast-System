@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
-test('database enforces guest receipts, Google identity, review ownership and owner-only replies', async () => {
+test('database enforces guest receipts, customer identity, review ownership and owner-only replies', async () => {
   const db = new PGlite();
   try {
     await db.exec(`create role anon; create role authenticated;

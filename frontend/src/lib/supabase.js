@@ -7,7 +7,7 @@ export const supabase = url && key ? createClient(url, key, {
 }) : null;
 
 export async function rpc(name, args) {
-  if (!supabase) throw new Error('評論服務尚未設定，請稍後再試。');
+  if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase.rpc(name, args);
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return data;

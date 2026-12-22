@@ -26,19 +26,19 @@ export default function Home() {
 
   // 已登入顧客抓取雲端已完成訂單，讓最近訂單在換裝置後也能顯示。
   const authUser = auth?.user || null;
-  const authIsOwner = Boolean(auth?.isOwner);
+  const authIsCustomer = Boolean(auth?.isCustomer);
   const authError = auth?.error || '';
   const authLoading = Boolean(auth?.loading);
   // 最近訂單僅供已登入顧客檢視；未登入、載入中或有驗證錯誤時不顯示。
-  const showRecentOrders = Boolean(authUser && !authIsOwner && !authError && !authLoading);
+  const showRecentOrders = Boolean(authUser && authIsCustomer && !authError && !authLoading);
   useEffect(() => {
-    if (!authUser || authIsOwner || authError) return undefined;
+    if (!authUser || !authIsCustomer || authError) return undefined;
     let alive = true;
     myOrders()
       .then((list) => { if (alive) setRecentOrders(addRecentOrders(list)); })
       .catch(() => {});
     return () => { alive = false; };
-  }, [authUser, authIsOwner, authError]);
+  }, [authUser, authIsCustomer, authError]);
 
   // QR Code 會帶入 mode（桌邊碼為 dine-in、外帶碼為 takeout），此時不再顯示選單讓顧客自行切換
   const qrMode = searchParams.get('mode') || searchParams.get('type');
