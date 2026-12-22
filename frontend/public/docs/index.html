@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>北寧路早餐店系統 — 文件總覽</title>
+  <style>
+    :root {
+      --bg: #fdf6ec;
+      --surface: #fffcf7;
+      --ink: #3b2a1e;
+      --muted: #7a6552;
+      --accent: #c65d2e;
+      --accent-dark: #9c431d;
+      --line: #e8d8c3;
+      --tag: #f6e4d0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0 20px 48px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      line-height: 1.65;
+    }
+    .wrap { max-width: 900px; margin: 0 auto; }
+    header {
+      padding: 56px 0 32px;
+      border-bottom: 1px solid var(--line);
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 13px;
+      letter-spacing: .12em;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: clamp(26px, 4vw, 38px); line-height: 1.25; }
+    header p { margin: 0; color: var(--muted); font-size: 15px; }
+    h2 {
+      margin: 40px 0 16px;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h2::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--accent); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 20px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+    }
+    .card:hover, .card:focus-visible {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: 0 8px 20px rgba(156, 67, 29, .1);
+      outline: none;
+    }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--tag);
+      color: var(--accent-dark);
+    }
+    .card-title { font-size: 17px; font-weight: 700; }
+    .card-meta { font-size: 13px; color: var(--muted); margin-top: auto; }
+    .links {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .links li + li { border-top: 1px solid var(--line); }
+    .links a {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 20px;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 15px;
+      word-break: break-all;
+    }
+    .links a:hover, .links a:focus-visible { background: var(--tag); color: var(--accent-dark); outline: none; }
+    .links .arrow { color: var(--accent); flex-shrink: 0; }
+    footer {
+      margin-top: 48px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+    @media (max-width: 480px) {
+      header { padding-top: 36px; }
+      .card { padding: 17px; }
+      .links a { padding: 12px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="eyebrow">DOCUMENT PORTAL</span>
+      <h1>北寧路早餐店系統 — 文件總覽</h1>
+      <p>專題文件、成果簡報與 Demo 影片，點選卡片即可開啟。</p>
+    </header>
+
+    <main>
+      <h2>專題文件</h2>
+      <div class="grid">
+        <a class="card" href="SRD.pdf" target="_blank" rel="noopener">
+          <div class="card-top"><span class="card-title">SRD v0.5</span><span class="badge">PDF</span></div>
+          <div class="card-meta">軟體需求文件</div>
+        </a>
+        <a class="card" href="SDD.pdf" target="_blank" rel="noopener">
+          <div class="card-top"><span class="card-title">SDD v1.4</span><span class="badge">PDF</span></div>
+          <div class="card-meta">軟體設計文件（含修正後 diagram）</div>
+        </a>
+        <a class="card" href="TD.pdf" target="_blank" rel="noopener">
+          <div class="card-top"><span class="card-title">TD v0.4</span><span class="badge">PDF</span></div>
+          <div class="card-meta">軟體測試文件</div>
+        </a>
+        <a class="card" href="PPT.pptx" target="_blank" rel="noopener">
+          <div class="card-top"><span class="card-title">專題成果報告</span><span class="badge">PPTX</span></div>
+          <div class="card-meta">成果簡報</div>
+        </a>
+        <a class="card" href="README.md" target="_blank" rel="noopener">
+          <div class="card-top"><span class="card-title">README</span><span class="badge">MD</span></div>
+          <div class="card-meta">專案說明與使用方式</div>
+        </a>
+        <a class="card" href="Demo.mp4" target="_blank" rel="noopener">
+          <div class="card-top"><span class="card-title">Demo 影片</span><span class="badge">MP4</span></div>
+          <div class="card-meta">系統操作展示</div>
+        </a>
+      </div>
+
+      <h2>相關連結</h2>
+      <ul class="links">
+        <li><a href="https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA" target="_blank" rel="noopener"><span>HackMD — SRD</span><span class="arrow">↗</span></a></li>
+        <li><a href="https://hackmd.io/zCZYVUxKRk2HwyGCP4ZFIg" target="_blank" rel="noopener"><span>HackMD — SDD</span><span class="arrow">↗</span></a></li>
+        <li><a href="https://hackmd.io/nDZSqYxBR2mpkpYyg6Rm7g" target="_blank" rel="noopener"><span>HackMD — TD</span><span class="arrow">↗</span></a></li>
+        <li><a href="https://miro.com/app/board/uXjVEcAb1EM=/?share_link_id=466617672015" target="_blank" rel="noopener"><span>Miro</span><span class="arrow">↗</span></a></li>
+        <li><a href="https://trello.com/b/Gvwtalu9" target="_blank" rel="noopener"><span>Trello</span><span class="arrow">↗</span></a></li>
+        <li><a href="https://github.com/01357159/Breakfast-System" target="_blank" rel="noopener"><span>GitHub</span><span class="arrow">↗</span></a></li>
+        <li><a href="https://breakfast-system-red.vercel.app/" target="_blank" rel="noopener"><span>部署網站</span><span class="arrow">↗</span></a></li>
+      </ul>
+    </main>
+
+    <footer>北寧路早餐店系統 2026-12</footer>
+  </div>
+</body>
+</html>
