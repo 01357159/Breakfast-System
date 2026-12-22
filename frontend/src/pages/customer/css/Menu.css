@@ -1411,105 +1411,23 @@
 }
 
 /* ==========================================================
-   11. 菜單頁評價摘要
+   11. 評價按鈕（頂部）星星顯示
    ========================================================== */
-.menu-review-summary {
-  position: relative;
-  align-self: flex-end;
+.menu-status-check-btn.menu-eval-btn {
   display: inline-flex;
   align-items: center;
-  width: auto;
-  max-width: calc(100% - 32px);
-  min-height: 36px;
-  margin: 8px 16px 4px auto;
-  padding: 6px 14px;
-  box-sizing: border-box;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background-color: var(--surface-raised);
-  color: var(--ink-soft);
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.2;
-  text-align: left;
-  cursor: pointer;
-  flex-shrink: 0;
-  box-shadow: var(--shadow-sm);
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
-}
-
-.review-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0 !important;
-  overflow: hidden;
-  clip-path: inset(50%);
+  justify-content: center;
+  padding-left: 10px;
+  padding-right: 10px;
   white-space: nowrap;
 }
 
-.menu-review-summary:hover {
-  background-color: var(--brand-soft);
-  border-color: var(--brand);
-  color: var(--brand-ink);
-}
-
-.menu-review-summary:focus-visible {
-  outline: 3px solid var(--brand);
-  outline-offset: 2px;
-}
-
-.menu-review-summary-head {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  min-width: 0;
-}
-
-.menu-review-score {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--amber);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.menu-review-score small {
-  font-size: 11px;
-  font-weight: normal;
-  color: var(--ink-soft);
-}
-
-.menu-review-stars {
+.menu-eval-stars {
   color: var(--amber);
   font-size: 13px;
   line-height: 1;
+  letter-spacing: 1px;
   white-space: nowrap;
-}
-
-.menu-review-count {
-  color: var(--ink-soft);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.menu-review-more {
-  color: var(--brand-ink);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.menu-review-summary:hover .menu-review-more {
-  color: var(--ink);
-  text-decoration: underline;
-}
-
-@media screen and (min-width: 641px) {
-  .menu-review-summary {
-    margin: 10px 28px 4px auto;
-  }
 }
 
 @media screen and (min-width: 541px) and (max-width: 900px) {
@@ -1650,23 +1568,14 @@
     mask-image: none;
   }
 
-  .menu-review-summary {
-    align-self: stretch;
-    min-height: 44px;
-    max-width: calc(100% - 24px);
-    margin: 8px 12px 4px;
-    padding: 8px 14px;
-    justify-content: center;
-    font-size: 13px;
+  .menu-eval-btn {
+    padding-left: 8px;
+    padding-right: 8px;
   }
 
-  .menu-review-summary-head {
-    justify-content: center;
-  }
-
-  .menu-review-summary .menu-review-count,
-  .menu-review-summary .menu-review-more {
-    font-size: 13px;
+  .menu-eval-stars {
+    font-size: 12px;
+    letter-spacing: 1px;
   }
 
   .menu-scroll-area {

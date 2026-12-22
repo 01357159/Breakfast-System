@@ -18,6 +18,7 @@ import { useLikes } from '../../utils/useLikes';
 import { isPreparingStatus, getCountdownText, getCountdownTarget } from '../../utils/pickupCountdown';
 import { readFavorites, saveFavorites, toggleFavorite, isFavorite, filterFavoriteItems } from '../../utils/favorites';
 import { averageRating } from '../../reviews/reviewSummary';
+import { activeTabScrollLeft } from './tabScroll';
 import categoryOmeletImage from '../../assets/menu/egg-pancake.jpg';
 import categoryToastImage from '../../assets/menu/toast.jpg';
 import categoryBurgerImage from '../../assets/menu/burger.jpg';
@@ -745,6 +746,24 @@ export default function Menu() {
       .filter(section => section.items.length > 0);
   const noFavoritesYet = favoriteView && favorites.length === 0;
 
+  // 目前分類 chip 變動時，把標籤列捲到該 chip 置中（只在分類切換時跑，不隨菜單垂直捲動重設）。
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const chip = el.querySelector('.menu-tab-chip.active');
+    if (!chip) return;
+    const containerRect = el.getBoundingClientRect();
+    const chipRect = chip.getBoundingClientRect();
+    const left = activeTabScrollLeft({
+      containerWidth: el.clientWidth,
+      scrollWidth: el.scrollWidth,
+      chipOffsetLeft: chipRect.left - containerRect.left + el.scrollLeft,
+      chipWidth: chipRect.width,
+    });
+    if (typeof el.scrollTo === 'function') el.scrollTo({ left, behavior: 'smooth' });
+    else el.scrollLeft = left;
+  }, [activeCategory, favoriteView, query]);
+
   const refreshOrders = async () => {
     const next = await refreshContextOrders();
     // 前方訂單數不含自己的訂單（內用與外帶一起算）
@@ -875,6 +894,13 @@ export default function Menu() {
     if (!navParams.get('tableId')) navParams.set('tableId', seatParam);
   }
   const reviewAverage = averageRating(reviews);
+  const reviewStars = reviewAverage === null
+    ? ''
+    : '★'.repeat(Math.min(5, Math.max(1, Math.round(reviewAverage))))
+      + '☆'.repeat(5 - Math.min(5, Math.max(1, Math.round(reviewAverage))));
+  const reviewAriaLabel = reviewAverage === null
+    ? undefined
+    : `查看顧客評價（平均 ${reviewAverage.toFixed(1)} / 5，${reviews.length} 則評論）`;
 
   const handleBackHome = () => {
     navigate(`/customer?${navParams.toString()}`);
@@ -1209,7 +1235,15 @@ export default function Menu() {
               ← 回內用
             </button>
           )}
-          <button className="menu-status-check-btn" onClick={() => navigate(`/customer/reviews?${navParams.toString()}`)}>★ 評價</button>
+          <button
+            type="button"
+            className={`menu-status-check-btn${reviewStars ? ' menu-eval-btn' : ''}`}
+            onClick={() => navigate(`/customer/reviews?${navParams.toString()}`)}
+            aria-label={reviewAriaLabel}
+            title={reviewAriaLabel}
+          >
+            {reviewStars ? <span className="menu-eval-stars" aria-hidden="true">{reviewStars}</span> : '★ 評價'}
+          </button>
           <button className="menu-status-check-btn" onClick={handleOpenStatus}>
             📋 訂單記錄
           </button>
@@ -1244,6 +1278,7 @@ export default function Menu() {
         <button
           type="button"
           className={`menu-tab-chip menu-fav-tab ${favoriteView ? 'active' : ''}`}
+          data-cat-id={FAVORITES_CATEGORY_ID}
           onClick={handleSelectFavorites}
           aria-pressed={favoriteView}
         >
@@ -1252,6 +1287,7 @@ export default function Menu() {
         {CUSTOMER_CATEGORIES.map(cat => (
           <button
             key={cat.id}
+            data-cat-id={cat.id}
             className={`menu-tab-chip ${!favoriteView && !query && activeCategory === cat.id ? 'active' : ''}`}
             onClick={() => handleScrollToCategory(cat.id)}
           >
@@ -1259,22 +1295,6 @@ export default function Menu() {
           </button>
         ))}
       </div>
-
-      {/* 評價摘要：有評論才顯示，點擊前往完整評價頁 */}
-      {reviewAverage !== null && (
-        <button
-          type="button"
-          className="menu-review-summary"
-          onClick={() => navigate(`/customer/reviews?${navParams.toString()}`)}
-        >
-          <span className="menu-review-summary-head">
-            <span className="menu-review-stars" aria-hidden="true">★</span>
-            <span className="menu-review-score">{reviewAverage.toFixed(1)}<small> / 5</small></span>
-            <span className="menu-review-count">（{reviews.length} 則評論）</span>
-            <span className="menu-review-more">查看全部 ›</span>
-          </span>
-        </button>
-      )}
 
       {/* 3. 菜單列表區 */}
       <div className="menu-scroll-area" ref={scrollRef} onScroll={handleMenuScroll}>
