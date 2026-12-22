@@ -120,6 +120,4 @@ begin
 end;
 $$;
 
-drop table if exists private.daily_counters;
-
 commit;
