@@ -1,7 +1,8 @@
 /* 店家後台外殼：奶油紙底、深咖啡頁首、烤橘主色 */
 .owner-page {
   position: relative;
-  max-width: 1040px;
+  max-width: 1440px;
+  width: 100%;
   min-height: 100vh;
   margin: 0 auto;
   padding: 24px 24px 56px;

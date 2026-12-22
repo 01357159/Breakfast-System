@@ -151,6 +151,19 @@
   border-bottom: 1px solid var(--line, #eadfce);
 }
 
+/* 寬螢幕（≥1200px）：看板改 1:2 欄寬，製作中卡片清單 2 欄並排以縮短長列表 */
+@media (min-width: 1200px) {
+  .owner-page .order-board {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .owner-page .order-board-column-preparing .order-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+  }
+}
+
 .owner-page .order-board-column-heading h3 {
   margin: 0;
   font-size: 17px;
