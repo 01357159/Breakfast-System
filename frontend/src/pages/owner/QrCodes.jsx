@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
-import { DINE_IN_PATH } from '../../data/tables';
-import { QR_HISTORY_KEY, parseQrLabels, removeQrItem, upsertQrItem } from './qrHistory';
+import {
+  QR_HISTORY_KEY,
+  TAKEOUT_LABEL,
+  parseQrLabels,
+  qrUrl,
+  removeQrItem,
+  upsertQrItem,
+} from './qrHistory';
 import './css/OwnerApp.css';
 import './css/QrCodes.css';
 
@@ -35,6 +41,7 @@ const saveLabels = (list) => {
 // Owner tool: type a table id, generate QR codes, keep them in a list (copy / print / download / remove).
 export default function QrCodes() {
   const [tableId, setTableId] = useState('');
+  const [isTakeout, setIsTakeout] = useState(false);
   const [qrList, setQrList] = useState([]); // [{ label, url, src }]
   const [copiedLabel, setCopiedLabel] = useState(null);
   const [printJob, setPrintJob] = useState(null); // { src, label }
@@ -47,7 +54,7 @@ export default function QrCodes() {
     const labels = loadLabels();
     if (!labels.length) return undefined;
     Promise.all(labels.map(async (label) => {
-      const url = `${origin}${DINE_IN_PATH(label)}`;
+      const url = qrUrl(origin, label);
       try {
         const src = await QRCode.toDataURL(url, qrOptions);
         return { label, url, src };
@@ -71,15 +78,15 @@ export default function QrCodes() {
     };
   }, [origin]);
 
-  const generate = async (rawId) => {
-    const id = String(rawId ?? '').trim();
-    if (!id || busy) return;
-    const url = `${origin}${DINE_IN_PATH(id)}`;
+  const generate = async (rawLabel) => {
+    const label = String(rawLabel ?? '').trim();
+    if (!label || busy) return;
+    const url = qrUrl(origin, label);
     setBusy(true);
     try {
       const src = await QRCode.toDataURL(url, qrOptions);
       setQrList((current) => {
-        const next = upsertQrItem(current, { label: id, url, src });
+        const next = upsertQrItem(current, { label, url, src });
         saveLabels(next);
         return next;
       });
@@ -162,13 +169,13 @@ export default function QrCodes() {
       </div>
 
       <div className="qr-block">
-        <h3>輸入桌號，即時產生</h3>
-        <p>輸入桌號（例如 A-13），產生後的 QR Code 可預覽、複製連結、列印或下載 PNG。</p>
+        <h3>輸入桌號或勾選外帶，即時產生</h3>
+        <p>輸入桌號（例如 A-13）或勾選外帶 QR Code，產生後可複製連結、列印或下載 PNG。</p>
         <form
           className="qr-generate-row"
           onSubmit={(event) => {
             event.preventDefault();
-            generate(tableId);
+            generate(isTakeout ? TAKEOUT_LABEL : tableId);
           }}
         >
           <input
@@ -177,8 +184,17 @@ export default function QrCodes() {
             onChange={(event) => setTableId(event.target.value)}
             placeholder="A-13"
             aria-label="桌號"
+            disabled={isTakeout}
           />
-          <button type="submit" disabled={busy || !tableId.trim()}>產生 QR Code</button>
+          <label className="qr-takeout-toggle">
+            <input
+              type="checkbox"
+              checked={isTakeout}
+              onChange={(event) => setIsTakeout(event.target.checked)}
+            />
+            <span>外帶 QR Code</span>
+          </label>
+          <button type="submit" disabled={busy || (!isTakeout && !tableId.trim())}>產生 QR Code</button>
         </form>
       </div>
 
@@ -226,7 +242,7 @@ export default function QrCodes() {
       </div>
 
       <p className="qr-note">
-        列印只會輸出 QR Code 圖片與桌號標籤，不會印出網址；需要連結時請按「複製連結」。QR Code 固定導向正式網域，本機預覽也可掃描。
+        列印只會輸出 QR Code 圖片與桌號／外帶標籤，不會印出網址；需要連結時請按「複製連結」。QR Code 固定導向正式網域，本機預覽也可掃描。
       </p>
 
       {printJob && createPortal(

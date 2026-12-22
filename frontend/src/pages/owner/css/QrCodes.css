@@ -19,7 +19,7 @@
   align-items: center;
 }
 
-.owner-page .qr-generate-row input {
+.owner-page .qr-generate-row input[type="text"] {
   flex: 1 1 220px;
   min-width: 0;
   min-height: 44px;
@@ -32,10 +32,43 @@
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.owner-page .qr-generate-row input:focus-visible {
+.owner-page .qr-generate-row input[type="text"]:focus-visible {
   outline: 3px solid var(--brand, #d9480f);
   outline-offset: 2px;
   border-color: var(--brand, #d9480f);
+}
+
+.owner-page .qr-generate-row input[type="text"]:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 外帶 QR 勾選：整塊 label 可點，觸控目標 >= 44px */
+.owner-page .qr-takeout-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--ink, #2e2822);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.owner-page .qr-takeout-toggle input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--brand-strong, #b93a0b);
+  cursor: pointer;
+}
+
+.owner-page .qr-takeout-toggle input:focus-visible {
+  outline: 3px solid var(--brand, #d9480f);
+  outline-offset: 2px;
 }
 
 /* QR 產生器按鈕：沿用 OwnerApp 暖色按鈕 tokens */

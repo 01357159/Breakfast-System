@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseQrLabels, removeQrItem, upsertQrItem } from '../src/pages/owner/qrHistory.js';
+import { TAKEOUT_LABEL, parseQrLabels, qrUrl, removeQrItem, upsertQrItem } from '../src/pages/owner/qrHistory.js';
 
 const qr = (label, src = `src-${label}`) => ({ label, url: `https://x/dine-in/${label}`, src });
 
@@ -24,6 +24,12 @@ test('removeQrItem：移除指定桌號，其餘保留', () => {
   const list = removeQrItem([qr('A-1'), qr('B-2')], 'A-1');
   assert.deepEqual(list.map((item) => item.label), ['B-2']);
   assert.deepEqual(removeQrItem(list, 'NOPE').map((item) => item.label), ['B-2']);
+});
+
+test('qrUrl：外帶固定標籤導向 /takeout，其餘走內用桌號路徑', () => {
+  assert.equal(qrUrl('https://x', TAKEOUT_LABEL), 'https://x/takeout');
+  assert.equal(qrUrl('https://x', 'A-13'), 'https://x/t/A-13');
+  assert.equal(qrUrl('https://x', 'A 13'), 'https://x/t/A%2013');
 });
 
 test('parseQrLabels：容錯壞資料、去重、trim', () => {
