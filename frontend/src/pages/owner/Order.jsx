@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { formatOrderNo, isPaidOrder, normalizeOrderType, shortOrderId } from '../../data/orderTypes';
 import { setOrderStatus } from '../../data/orderService';
 import { runBatchStatusUpdate } from './batchOrderStatus';
+import { autoAcceptAfterPayment, nextPrintableOrder } from './autoPrint';
+import { sortOrdersForTab } from './orderSort';
 import './css/Order.css';
 
 const BATCH_ACTIONS = [
@@ -42,9 +44,18 @@ function orderTypeOf(order) {
   return normalizeOrderType(raw);
 }
 
+function formatSyncTime(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':');
+}
+
 function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
   const [method, setMethod] = useState('cash');
   const [received, setReceived] = useState('');
+  const cashInputRef = useRef(null);
   const total = Number(order.totalPrice || 0);
   const cashValue = received === '' ? (total === 0 ? 0 : NaN) : Number(received);
   const cashValid = Number.isFinite(cashValue) && cashValue >= total;
@@ -53,6 +64,13 @@ function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
   const canConfirm = !submitting && (method !== 'cash' || cashValid);
   const methodLabel = PAYMENT_METHODS.find((item) => item.id === method)?.label || method;
   const quickAmounts = [total, ...QUICK_BILLS.filter((bill) => bill > total)].slice(0, 4);
+
+  // 現金收款時自動聚焦，讓手機／平板直接跳出數字鍵盤；完成頁不搶 focus。
+  useEffect(() => {
+    if (method === 'cash' && phase !== 'done' && !submitting) {
+      cashInputRef.current?.focus();
+    }
+  }, [method, phase, submitting]);
 
   if (phase === 'done') {
     return (
@@ -155,10 +173,13 @@ function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
           <label htmlFor="payment-cash-received">實收金額（NT$）</label>
           <input
             id="payment-cash-received"
+            ref={cashInputRef}
             type="number"
             min="0"
             step="1"
-            inputMode="decimal"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            enterKeyHint="done"
             value={received}
             disabled={submitting}
             placeholder={total > 0 ? `至少 ${total}` : '0'}
@@ -216,6 +237,8 @@ function PaymentPage({ order, orderType, phase, onBack, onConfirm }) {
 export default function Order({
   orders,
   refreshOrders,
+  refreshing = false,
+  lastSyncedAt = null,
   statusNames,
   busyOrder,
   updateStatus,
@@ -233,6 +256,7 @@ export default function Order({
   const [selectedIds, setSelectedIds] = useState([]);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchMessage, setBatchMessage] = useState('');
+  const [printQueue, setPrintQueue] = useState([]);
   const printingRef = useRef(false);
   const safeTypeFilter = typeFilter || 'all';
 
@@ -284,15 +308,54 @@ export default function Order({
     setPrintOrder(order);
   }
 
+  function enqueueAutoPrint(...orderIds) {
+    if (orderIds.length === 0) return;
+    setPrintQueue((previous) => {
+      const next = [...previous];
+      orderIds.forEach((id) => {
+        if (!next.includes(id)) next.push(id);
+      });
+      return next;
+    });
+  }
+
+  async function handleAcceptOrder(order) {
+    const ok = await updateStatus(order.orderId, 'accepted');
+    if (ok) enqueueAutoPrint(order.orderId);
+  }
+
+  // 接受後自動印廚房單：等 orders 刷新（拿到 pickupNo、狀態不再是 pending）才印；
+  // 印完由 printOrder effect 清掉狀態後，這裡再處理佇列下一筆。
+  useEffect(() => {
+    if (printOrder || printingRef.current || printQueue.length === 0) return;
+    const next = nextPrintableOrder(orders, printQueue);
+    // 佇列推進必須等 orders 刷新後才能拿到 pickupNo，再交給既有列印 effect。
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (next.queue.length !== printQueue.length) setPrintQueue(next.queue);
+    if (next.order) {
+      printingRef.current = true;
+      setPrintOrder(next.order);
+    }
+  }, [orders, printQueue, printOrder]);
+
   async function confirmPayment() {
     if (!payingOrder || payPhase === 'submitting') return;
+    const { orderId, status } = payingOrder;
     setPayFailed(false);
     setSubmitted(true);
+    let paid;
     try {
-      await updatePayment(payingOrder.orderId, 'PAID');
+      paid = await updatePayment(orderId, 'PAID');
     } catch (error) {
       console.error('收款失敗：', error);
+      paid = false;
+    }
+    if (paid === false) {
       setPayFailed(true);
+      return;
+    }
+    if (await autoAcceptAfterPayment({ orderId, status }, updateStatus)) {
+      enqueueAutoPrint(orderId);
     }
   }
 
@@ -308,10 +371,11 @@ export default function Order({
     ? orders
     : orders.filter((order) => orderTypeOf(order) === safeTypeFilter);
 
-  // 只顯示目前分頁的訂單，並依下單時間由舊到新排序
-  const filteredOrders = typeOrders
-    .filter((order) => matchesTab(order, activeOrderTab))
-    .reverse();
+  // 只顯示目前分頁的訂單：其他分頁舊→新，已取消／已完成分頁依付款狀態分組、新→舊
+  const filteredOrders = sortOrdersForTab(
+    typeOrders.filter((order) => matchesTab(order, activeOrderTab)),
+    activeOrderTab,
+  );
 
   // 計算各分頁的訂單數量
   function getOrderCount(status) {
@@ -369,7 +433,10 @@ export default function Order({
         action.status,
         setOrderStatus,
       );
-      if (result.succeeded.length > 0) await refreshOrders();
+      if (result.succeeded.length > 0) {
+        await refreshOrders();
+        if (action.status === 'accepted') enqueueAutoPrint(...result.succeeded);
+      }
       if (result.failed.length > 0) {
         // 只保留失敗的訂單被選取，讓店主可直接重試
         setSelectedIds(result.failed.map((item) => item.orderId));
@@ -396,16 +463,66 @@ export default function Order({
       ? `目前沒有${typeLabel}訂單。`
       : `目前沒有${typeLabel ? `${typeLabel}的` : ''}${activeTabLabel}。`;
 
+  // 廚房單列印 portal 抽到最外層，讓收款頁（含完成畫面）觸發自動列印時也印得到
+  const printPortal = printOrder && createPortal(
+    <div className="order-print-sheet">
+      <div className="order-print-head">
+        <span className="order-print-no">{formatOrderNo(printOrder)}</span>
+        <span className="order-print-type">
+          {orderTypeOf(printOrder) === 'takeout' ? '外帶' : '內用'}
+        </span>
+      </div>
+      <div className="order-print-meta">
+        {orderTypeOf(printOrder) === 'takeout' ? (
+          <>
+            <p>取餐識別：<b>{printOrder.pickupRef || '未填寫'}</b></p>
+            {printOrder.pickupNo && <p>取餐序號：<b>{printOrder.pickupNo}</b></p>}
+            <p>
+              {printOrder.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：
+              {printOrder.pickupTime}
+            </p>
+          </>
+        ) : (
+          <>
+            <p>桌號：<b>{printOrder.tableId || printOrder.seat}</b></p>
+            <p>取餐時間：{printOrder.pickupTime}</p>
+          </>
+        )}
+        <p>下單時間：{printOrder.createdAt}</p>
+        <p>付款狀態：{isPaidOrder(printOrder) ? '已付款' : '未付款'}</p>
+      </div>
+      <ul className="order-print-items">
+        {printOrder.items.map((item, index) => (
+          <li key={`print-${printOrder.orderId}-${item.id}-${index}`} className="order-print-item">
+            <span className="order-print-item-name">
+              {item.name} × {item.qty}
+              {item.note && <span className="order-print-item-note">（備註：{item.note}）</span>}
+            </span>
+            <span className="order-print-item-subtotal">NT$ {item.subtotal}</span>
+          </li>
+        ))}
+      </ul>
+      {printOrder.orderNote && (
+        <p className="order-print-note">整筆備註：{printOrder.orderNote}</p>
+      )}
+      <p className="order-print-total">總金額 NT$ {printOrder.totalPrice}</p>
+    </div>,
+    document.body,
+  );
+
   if (payingOrder) {
     return (
-      <PaymentPage
-        key={payingOrder.orderId}
-        order={payingOrder}
-        orderType={orderTypeOf(payingOrder)}
-        phase={payPhase}
-        onBack={closePayment}
-        onConfirm={confirmPayment}
-      />
+      <>
+        <PaymentPage
+          key={payingOrder.orderId}
+          order={payingOrder}
+          orderType={orderTypeOf(payingOrder)}
+          phase={payPhase}
+          onBack={closePayment}
+          onConfirm={confirmPayment}
+        />
+        {printPortal}
+      </>
     );
   }
 
@@ -414,9 +531,14 @@ export default function Order({
       <div className="owner-panel-heading">
         <h2>顧客訂單</h2>
 
-        <button type="button" onClick={refreshOrders}>
-          重新讀取
-        </button>
+        <div className="order-refresh">
+          <button type="button" onClick={refreshOrders} disabled={refreshing}>
+            {refreshing ? '更新中…' : '重新讀取'}
+          </button>
+          {lastSyncedAt && formatSyncTime(lastSyncedAt) && (
+            <span className="order-synced-at">已更新 {formatSyncTime(lastSyncedAt)}</span>
+          )}
+        </div>
       </div>
 
       {/* 訂單狀態分頁與取餐方式篩選同一列，窄螢幕換行 */}
@@ -601,9 +723,7 @@ export default function Order({
                       type="button"
                       disabled={busyOrder === order.orderId}
                       className="accept-button"
-                      onClick={() =>
-                        updateStatus(order.orderId, 'accepted')
-                      }
+                      onClick={() => handleAcceptOrder(order)}
                     >
                       接受訂單
                     </button>
@@ -640,51 +760,7 @@ export default function Order({
         </>
       )}
 
-      {printOrder && createPortal(
-        <div className="order-print-sheet">
-          <div className="order-print-head">
-            <span className="order-print-no">{formatOrderNo(printOrder)}</span>
-            <span className="order-print-type">
-              {orderTypeOf(printOrder) === 'takeout' ? '外帶' : '內用'}
-            </span>
-          </div>
-          <div className="order-print-meta">
-            {orderTypeOf(printOrder) === 'takeout' ? (
-              <>
-                <p>取餐識別：<b>{printOrder.pickupRef || '未填寫'}</b></p>
-                {printOrder.pickupNo && <p>取餐序號：<b>{printOrder.pickupNo}</b></p>}
-                <p>
-                  {printOrder.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：
-                  {printOrder.pickupTime}
-                </p>
-              </>
-            ) : (
-              <>
-                <p>桌號：<b>{printOrder.tableId || printOrder.seat}</b></p>
-                <p>取餐時間：{printOrder.pickupTime}</p>
-              </>
-            )}
-            <p>下單時間：{printOrder.createdAt}</p>
-            <p>付款狀態：{isPaidOrder(printOrder) ? '已付款' : '未付款'}</p>
-          </div>
-          <ul className="order-print-items">
-            {printOrder.items.map((item, index) => (
-              <li key={`print-${printOrder.orderId}-${item.id}-${index}`} className="order-print-item">
-                <span className="order-print-item-name">
-                  {item.name} × {item.qty}
-                  {item.note && <span className="order-print-item-note">（備註：{item.note}）</span>}
-                </span>
-                <span className="order-print-item-subtotal">NT$ {item.subtotal}</span>
-              </li>
-            ))}
-          </ul>
-          {printOrder.orderNote && (
-            <p className="order-print-note">整筆備註：{printOrder.orderNote}</p>
-          )}
-          <p className="order-print-total">總金額 NT$ {printOrder.totalPrice}</p>
-        </div>,
-        document.body,
-      )}
+      {printPortal}
     </section>
   );
 }

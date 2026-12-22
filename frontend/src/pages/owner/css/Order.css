@@ -38,6 +38,27 @@
   outline-offset: 2px;
 }
 
+.owner-page .owner-panel-heading button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.owner-page .order-refresh {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.owner-page .order-synced-at {
+  color: var(--ink-soft, #5c5046);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .owner-page .order-card {
   padding: 18px;
   margin-bottom: 16px;

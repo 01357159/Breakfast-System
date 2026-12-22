@@ -107,6 +107,8 @@ function OwnerDashboard({ onLogout }) {
   const auth = useAuth();
   const [orders, setOrders] = useState(() => supabase ? [] : readLocalOrders());
   const [orderError, setOrderError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [busyOrder, setBusyOrder] = useState(null);
   const [menuItems, setMenuItems] = useState(() => prepareMenuItems(getMenu()));
   const [form, setForm] = useState(editFields);
@@ -158,7 +160,7 @@ function OwnerDashboard({ onLogout }) {
       running = true;
       try {
         const next = await ownerOrders();
-        if (alive) { setOrders(next); setOrderError(''); }
+        if (alive) { setOrders(next); setOrderError(''); setLastSyncedAt(new Date()); }
       } catch (error) { if (alive) setOrderError(error.message); }
       finally { running = false; }
     }
@@ -173,19 +175,21 @@ function OwnerDashboard({ onLogout }) {
   }, []);
 
   async function refreshOrders() {
-    try { setOrders(await ownerOrders()); setOrderError(''); }
+    setRefreshing(true);
+    try { setOrders(await ownerOrders()); setOrderError(''); setLastSyncedAt(new Date()); }
     catch (error) { setOrderError(error.message); }
+    finally { setRefreshing(false); }
   }
   async function updateStatus(orderId, newStatus) {
     setBusyOrder(orderId); setOrderError('');
-    try { await setOrderStatus(orderId,newStatus); await refreshOrders(); }
-    catch (error) { setOrderError(error.message); }
+    try { await setOrderStatus(orderId,newStatus); await refreshOrders(); return true; }
+    catch (error) { setOrderError(error.message); return false; }
     finally { setBusyOrder(null); }
   }
   async function updatePayment(orderId, status) {
     setBusyOrder(orderId); setOrderError('');
-    try { await setPaymentStatus(orderId, status); await refreshOrders(); }
-    catch (error) { setOrderError(error.message); }
+    try { await setPaymentStatus(orderId, status); await refreshOrders(); return true; }
+    catch (error) { setOrderError(error.message); return false; }
     finally { setBusyOrder(null); }
   }
 
@@ -312,6 +316,7 @@ function OwnerDashboard({ onLogout }) {
       {activeTab === 'chart' && <Dashboard todayRevenue={todayRevenue} completedCount={completedCount} />}
       {activeTab === 'orders' && (
         <Order orders={orders} refreshOrders={refreshOrders}
+          refreshing={refreshing} lastSyncedAt={lastSyncedAt}
           statusNames={statusNames} busyOrder={busyOrder}
           updateStatus={updateStatus} updatePayment={updatePayment}
           typeFilter={typeFilter} setTypeFilter={setTypeFilter} />

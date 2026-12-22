@@ -1,4 +1,4 @@
-import { statusLabel } from '../data/orderTypes.js';
+import { formatOrderNo, statusLabel } from '../data/orderTypes.js';
 
 export const NOTIFY_KEY = 'breakfast_notify_enabled';
 
@@ -106,12 +106,50 @@ export function playNotifySound() {
   } catch { /* 瀏覽器不允許音訊時忽略提示音 */ }
 }
 
+export function buildOrderNotification(order) {
+  return {
+    title: `訂單 ${formatOrderNo(order)} 狀態更新`,
+    body: `最新狀態：${statusLabel(order?.status)}`,
+  };
+}
+
+function showViaNotificationConstructor(api, title, body) {
+  try {
+    new api(title, { body, icon: '/icon.png' });
+  } catch { /* 部分行動瀏覽器（Android Chrome）不支援 Notification 建構子 */ }
+}
+
+async function showViaServiceWorker(sw, title, options) {
+  try {
+    const registration = await sw.getRegistration();
+    if (!registration || typeof registration.showNotification !== 'function') return false;
+    await registration.showNotification(title, options);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function notifyOrderUpdate(order) {
   playNotifySound();
   if (getNotificationPermission() !== 'granted') return;
+  const { title, body } = buildOrderNotification(order);
+  const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : null;
   const api = getNotificationApi();
-  const statusText = statusLabel(order.status);
-  try {
-    new api(`訂單 #${order.orderId} 狀態更新`, { body: `最新狀態：${statusText}` });
-  } catch { /* 部分行動瀏覽器不支援 Notification 建構子 */ }
+  if (!api) return;
+  if (!sw || typeof sw.getRegistration !== 'function') {
+    showViaNotificationConstructor(api, title, body);
+    return;
+  }
+  const options = {
+    body,
+    icon: '/icon.png',
+    badge: '/icon.png',
+    tag: `order-${order?.orderId ?? ''}`,
+    data: { orderId: order?.orderId },
+  };
+  // 先走 Service Worker（Android Chrome 唯一能跳系統通知的路徑），失敗才退回建構子。
+  showViaServiceWorker(sw, title, options).then((shown) => {
+    if (!shown) showViaNotificationConstructor(api, title, body);
+  });
 }

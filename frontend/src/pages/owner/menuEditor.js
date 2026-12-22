@@ -77,8 +77,8 @@ export function prepareMenu(items, form, id) {
   if (!name || items.some(item => item.id !== id && item.name === name)) {
     throw new Error('請輸入不重複的餐點名稱');
   }
-  if (form.price === '' || !Number.isSafeInteger(price) || price < 0) {
-    throw new Error('請輸入有效的餐點價格');
+  if (form.price === '' || !Number.isSafeInteger(price) || price < 1) {
+    throw new Error('餐點價格必須大於 0');
   }
   // 尊重老闆設定：不自動補飲料預設群組；未設定 optionGroups 的品項由 normalizeMenuItems 套用預設。
   const optionGroups = cleanOptionGroups(form.optionGroups, id);

@@ -8,6 +8,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../auth/authContext';
 import {
   NOTIFY_KEY,
+  buildOrderNotification,
   decideNotifyToggle,
   getNotificationPermission,
   notifyOrderUpdate,
@@ -16,6 +17,7 @@ import {
   unlockNotifyAudio,
 } from '../../utils/orderNotify';
 import { CustomerOrderContext } from './customerOrderContext';
+import './css/OrderToast.css';
 
 // 顧客端共用訂單輪詢與通知：首頁、菜單、評論頁都會收到狀態變更提醒。
 export default function CustomerOrderProvider({ children }) {
@@ -26,6 +28,7 @@ export default function CustomerOrderProvider({ children }) {
   const [notifyEnabled, setNotifyEnabled] = useState(readNotifyPref);
   const [notificationPermission, setNotificationPermission] = useState(getNotificationPermission);
   const [pickupRefOverride, setPickupRefOverride] = useState(null);
+  const [orderToast, setOrderToast] = useState(null);
   const notifyRef = useRef(notifyEnabled);
   const prevStatusRef = useRef(new Map());
 
@@ -53,8 +56,9 @@ export default function CustomerOrderProvider({ children }) {
       if (!order?.orderId) return;
       const before = previous.get(order.orderId);
       if (before && before !== order.status && notifyRef.current) {
-        // 提示音一律播；桌面通知由 notifyOrderUpdate 依實際 permission 決定。
+        // 提示音一律播；系統通知由 notifyOrderUpdate 依實際 permission 決定，頁內 toast 保底。
         notifyOrderUpdate(order);
+        setOrderToast({ ...buildOrderNotification(order), orderId: order.orderId });
       }
       previous.set(order.orderId, order.status);
     });
@@ -137,6 +141,13 @@ export default function CustomerOrderProvider({ children }) {
     };
   }, [syncPermission]);
 
+  // 頁內 toast 約 6 秒自動消失；連續更新時計時器會重新起算。
+  useEffect(() => {
+    if (!orderToast) return undefined;
+    const timer = setTimeout(() => setOrderToast(null), 6000);
+    return () => clearTimeout(timer);
+  }, [orderToast]);
+
   const persistNotify = useCallback((next) => {
     notifyRef.current = next;
     setNotifyEnabled(next);
@@ -173,6 +184,22 @@ export default function CustomerOrderProvider({ children }) {
       setPickupRefOverride,
     }}>
       {children}
+      {orderToast && (
+        <div className="order-toast" role="status" aria-live="polite">
+          <div className="order-toast-body">
+            <strong className="order-toast-title">{orderToast.title}</strong>
+            <span className="order-toast-text">{orderToast.body}</span>
+          </div>
+          <button
+            type="button"
+            className="order-toast-close"
+            aria-label="關閉通知"
+            onClick={() => setOrderToast(null)}
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </CustomerOrderContext.Provider>
   );
 }

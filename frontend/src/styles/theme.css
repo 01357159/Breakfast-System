@@ -59,6 +59,15 @@ button {
   cursor: pointer;
 }
 
+/* 避免 Android 雙擊縮放吞掉第二次點擊（多選加料再點取消等） */
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
 button:disabled {
   cursor: not-allowed;
 }

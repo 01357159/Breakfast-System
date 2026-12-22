@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildOrderNotification,
   decideNotifyToggle,
   getNotificationPermission,
   notifyOrderUpdate,
@@ -17,6 +18,23 @@ function setGlobal(name, value) {
     if (had) globalThis[name] = prev;
     else delete globalThis[name];
   };
+}
+
+function setNavigator(serviceWorker) {
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    writable: true,
+    value: serviceWorker === undefined ? undefined : { serviceWorker },
+  });
+  return () => {
+    if (prev) Object.defineProperty(globalThis, 'navigator', prev);
+    else delete globalThis.navigator;
+  };
+}
+
+function flushTasks() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function fakeNotification(permission, requestPermission) {
@@ -147,6 +165,83 @@ test('notify sound falls back silently when audio unsupported or failing', () =>
   const undoThrow = setGlobal('AudioContext', class { constructor() { throw new Error('denied'); } });
   assert.doesNotThrow(() => playNotifySound());
   undoThrow();
+});
+
+test('buildOrderNotification prefers dailyNo and falls back to short order id', () => {
+  assert.deepEqual(buildOrderNotification({ dailyNo: 5, orderId: 'uuid-1234', status: 'ACCEPTED' }), {
+    title: '訂單 #5 狀態更新',
+    body: '最新狀態：已接單',
+  });
+  const fallback = buildOrderNotification({ orderId: 'abc12345', status: 'DONE' });
+  assert.equal(fallback.title, '訂單 #c12345 狀態更新');
+  assert.equal(fallback.body, '最新狀態：已完成');
+});
+
+test('notifyOrderUpdate uses service worker showNotification when granted', async () => {
+  const shown = [];
+  const undoNavigator = setNavigator({
+    getRegistration: () => Promise.resolve({
+      showNotification: (title, options) => {
+        shown.push({ title, options });
+        return Promise.resolve();
+      },
+    }),
+  });
+  const undoNotification = setGlobal('Notification', fakeNotification('granted'));
+  try {
+    notifyOrderUpdate({ orderId: 'order-1', dailyNo: 7, status: 'DONE' });
+    await flushTasks();
+    assert.equal(shown.length, 1);
+    assert.equal(shown[0].title, '訂單 #7 狀態更新');
+    assert.equal(shown[0].options.body, '最新狀態：已完成');
+    assert.equal(shown[0].options.icon, '/icon.png');
+    assert.equal(shown[0].options.badge, '/icon.png');
+    assert.equal(shown[0].options.tag, 'order-order-1');
+    assert.deepEqual(shown[0].options.data, { orderId: 'order-1' });
+    assert.equal(globalThis.Notification.instances.length, 0);
+  } finally {
+    undoNotification();
+    undoNavigator();
+  }
+});
+
+test('notifyOrderUpdate falls back to Notification constructor when service worker fails', async () => {
+  const undoNavigator = setNavigator({
+    getRegistration: () => Promise.resolve({
+      showNotification: () => Promise.reject(new Error('blocked')),
+    }),
+  });
+  const undoNotification = setGlobal('Notification', fakeNotification('granted'));
+  try {
+    notifyOrderUpdate({ orderId: 'abc123', status: 'MAKING' });
+    await flushTasks();
+    assert.equal(globalThis.Notification.instances.length, 1);
+    assert.equal(globalThis.Notification.instances[0].title, '訂單 #abc123 狀態更新');
+    assert.match(globalThis.Notification.instances[0].options.body, /製作中/);
+  } finally {
+    undoNotification();
+    undoNavigator();
+  }
+});
+
+test('notifyOrderUpdate skips notification APIs when permission is not granted', async () => {
+  let getRegistrationCalls = 0;
+  const undoNavigator = setNavigator({
+    getRegistration: () => {
+      getRegistrationCalls += 1;
+      return Promise.resolve(null);
+    },
+  });
+  const undoNotification = setGlobal('Notification', fakeNotification('default'));
+  try {
+    notifyOrderUpdate({ orderId: 'abc123', status: 'MAKING' });
+    await flushTasks();
+    assert.equal(getRegistrationCalls, 0);
+    assert.equal(globalThis.Notification.instances.length, 0);
+  } finally {
+    undoNotification();
+    undoNavigator();
+  }
 });
 
 test('notifyOrderUpdate shows Notification only when granted and keeps sound', () => {

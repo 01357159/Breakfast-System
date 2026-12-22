@@ -23,6 +23,12 @@ test('reject invalid prices and missing parts', () => {
     assert.throws(() => prepareMenu([tea], { ...form, ...patch }, 2));
   }
 });
+test('price must be greater than 0', () => {
+  const base = { ...editFields(tea), name: '豆漿', price: '0' };
+  assert.throws(() => prepareMenu([tea], base, 2), /餐點價格必須大於 0/);
+  const saved = prepareMenu([tea], { ...base, price: '1' }, 2);
+  assert.equal(saved.find(item => item.id === 2).price, 1);
+});
 test('saving edited presets does not duplicate combos even after an ID collision', () => {
   const menu = mergeCombos([{ ...tea, id: 9001 }]);
   const saved = menu.map(item => item === menu[0] ? { ...item, name: '特餐', isAvailable: false } : item);

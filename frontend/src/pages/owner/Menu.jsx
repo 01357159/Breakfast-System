@@ -137,7 +137,7 @@ export default function Menu({
           {combo ? '優惠價（元）' : '價格（元）'}
           <input
             type="number"
-            min="0"
+            min="1"
             step="1"
             value={form.price}
             onChange={(e) => updateForm('price', e.target.value)}

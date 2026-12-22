@@ -1342,6 +1342,7 @@
   font-weight: bold;
   font-size: 14px;
   cursor: pointer;
+  touch-action: manipulation;
   transition: border-color 0.15s, background-color 0.15s;
 }
 
