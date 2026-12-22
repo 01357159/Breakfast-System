@@ -38,6 +38,7 @@ export default function CartModal({
   onRemoveItem,
   onCheckout,
   busy = false,
+  offline = false,
   error = '',
 }) {
   const [showAllSlots, setShowAllSlots] = useState(false);
@@ -85,7 +86,7 @@ export default function CartModal({
   };
 
   const handleConfirmCheckout = () => {
-    if (busy || timeMissing) return;
+    if (offline || busy || timeMissing) return;
     onCheckout({ pickupType, pickupTime, pickupRef, paymentMethod });
   };
 
@@ -412,10 +413,10 @@ export default function CartModal({
                 </button>
                 <button
                   className="cart-submit-btn"
-                  disabled={busy || timeMissing || hasUnavailable || !totalQty}
+                  disabled={offline || busy || timeMissing || hasUnavailable || !totalQty}
                   onClick={handleConfirmCheckout}
                 >
-                  {busy ? '送出中…' : timeMissing ? '請選擇取餐時間' : '確認送出訂單'}
+                  {busy ? '送出中…' : offline ? '⚠️ 離線中，無法送單' : timeMissing ? '請選擇取餐時間' : '確認送出訂單'}
                 </button>
               </div>
               <p className="cart-footnote">未送出的購物車保留 2 小時</p>
