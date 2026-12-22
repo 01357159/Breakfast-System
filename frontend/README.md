@@ -67,7 +67,8 @@ npm run dev
 | `npm run dev` | 啟動 Vite 開發伺服器 |
 | `npm run build` | 建置正式檔到 `dist/` |
 | `npm run lint` | 執行 ESLint 檢查 |
-| `npm test` | 執行 `frontend/tests/*.test.js` 單元測試 |
+| `npm test` | 執行單元測試與 PGlite 整合測試 |
+| `node --test tests/order-integration.test.js` | [只測訂單服務與 SQL](../docs/order-integration.md)，不需設定正式環境金鑰 |
 | `npm run preview` | 預覽建置後的 `dist/` |
 
 ---
@@ -94,7 +95,8 @@ npm run dev
 * 取餐時間：盡快／預約時段；尖峰**排隊過長時推薦替代時段**並一鍵改為預約。
 * **狀態主動通知**（Web Notification）與**提示音**；訂單狀態 5 秒輪詢同步。
 * **多筆進行中訂單頁籤**切換（如內用／外帶子單）、**預估取餐倒數**、付款狀態（未付款／已付款）。
-* **pending 訂單取消／修改**；最近訂單紀錄與**再點一次**、上次訂單／倒數提示。
+* **訂單記錄**可切換訂單、取消待接單訂單，或在獨立草稿修改餐點及備註。儲存時呼叫 `update_guest_order`，保留原單。最近訂單仍可使用「再點一次」。
+* **網路提示**涵蓋顧客頁與店家後台。離線時停用顧客送單與儲存修改，購物車仍可編輯。
 * 評論：**1–5 星**、上限 1000 字；**篩選／排序**、**按讚與讚數**、店家回覆。
 * **身分登入／認領**：使用電子郵件、Google、Facebook 或 GitHub 登入後可跨裝置查詢自己的訂單紀錄。
 

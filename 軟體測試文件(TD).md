@@ -15,6 +15,7 @@
 | 0.2 | 依官方 STD 範本重整章節、更新檔案數與實測結果 | 2026/12/22 |
 | 0.3 | 重構文件結構、修正追溯表、擴充測試案例 | 2026/12/22 |
 | 0.4 | 依稽核修正：更新實測為 143 測項全過、目標 commit、BF-TC 對應與文字；修正測試時間依賴後重跑 | 2026/12/23 |
+| 0.5 | 補充連線提示、訂單整合測試與顧客端實測紀錄 | 2026/12/23 |
 
 ---
 
@@ -46,14 +47,14 @@
 ### 1.1 系統範圍
 
 - **測試範圍**：本文件依據 SRD v0.5（2026/12/22）的功能需求與非功能需求，結合 SDD v1.4（2026/12/22）設計議題，說明本專案的測試範圍、案例與實際執行結果。
-- **測試目標系統版本**：git commit `e2c018a`（2026-12-22 最新提交）；另含未提交的 `frontend/tests/pickup-schedule.test.js` 時區修正。
+- **自動化測試版本**：`fc2e51d`（2026/12/23）。線上操作另依瀏覽器紀錄列示。
 - **已/未完成功能說明**：
   - 已實作：客戶端核心流程（菜單瀏覽、購物車、取餐時間、內用／外帶分流、掃碼參數、餐點備註與口味、再點一次、今日售完、我的最愛、取餐倒數、取消／修改）、狀態與通知（訂單狀態判定、5 秒輪詢相關前端helper、瀏覽器通知與提示音、付款狀態標籤、多筆訂單頁籤）、評論（評論資料統計、篩選／排序準備、撰寫評論引導、按讚／讚數、資料庫 ownership 與店家回覆權限）、資料庫（schema 與 migration 可重複套用、RPC/GRANT 與資料表一致性）、後台（QR 產生器、菜單客製化選項、套餐編輯、帳號管理與角色、登入頁改版、列印單改螢幕提示）、品質（Lighthouse 三頁分數、手動 RWD 實測）。
   - 未涵蓋：E2E 自動化（僅單元／PGlite 整合測試），150 人同時線上壓測，正式環境 2 個月資料保留與備份還原演練，Supabase Google Auth 正式上線（`private.owners` 白名單已設定（含 `01357159l@gmail.com` 等）；僅待組織 Owner 於 Supabase Dashboard 設定 Site URL／Redirect URLs），後端 價格未伺服端重算（submit_guest_order 僅驗證 price 0–10000）。
 
 ### 1.2 測試接受準則
 
-- `npm test`：全部 143 個測項全過（100% 通過率）。
+- `npm test`：全部 156 個測項全過（100% 通過率）。
 - `npm run lint`：0 error，無警告輸出。
 - `npm run build`：Vite 生產建置成功。
 - Chrome Lighthouse 三頁（首頁、點餐頁、後台頁）：a11y 1.0、Best Practices 1.0、SEO 1.0。
@@ -75,8 +76,8 @@
 | 項次 | 名稱 | 數量 | 規格 | 備註 |
 | --- | --- | --- | --- | --- |
 | 1 | 作業系統 | 1 | Windows 10/11，64-bit 版本 | 執行測試之基礎環境 |
-| 2 | Node.js | 1 | v22.23.5，本專案採 `type: module` | `npm test` 執行測試框架 |
-| 3 | 測試框架 | 1 | `node:test`（內建），內建測試引擎 | 143 個測項 |
+| 2 | Node.js | 1 | v24.24.0，本專案採 `type: module` | `npm test` 執行測試框架 |
+| 3 | 測試框架 | 1 | `node:test`（內建），內建測試引擎 | 156 個測項 |
 | 4 | 斷言函式 | 1 | `node:assert/strict`，嚴格相等驗證 | 測試斷言 |
 | 5 | 靜態檢查 | 1 | ESLint 10，`eslint .` | 原始碼語法與 hooks 規則 |
 | 6 | 建置工具 | 1 | Vite 8.3.4，`vite build` | 生產打包驗證 |
@@ -85,7 +86,7 @@
 
 ### 2.3 測試資料來源
 
-- **Fixture**：`frontend/tests/` 內的 30 檔 `.test.js` 檔案中定義的測試資料與 setup 函數。
+- **Fixture**：`frontend/tests/` 內的 33 個 `.test.js` 檔案中定義的測試資料與 setup 函數。
 - **PGlite 載入**：`supabase/schema.sql`（全新安裝路徑）與 `supabase/migrations/`（依檔名順序套用），實際由 `schema-migrations.test.js` 等測試載入驗證。
 - **手動測試資料**：手動測試：Edge 手動操作（Lighthouse 2026-12-19 三頁 a11y/BP/SEO 1.0、RWD 390／1000／1440／1920 實測）；手動案例見 SDD 附錄 B-3。
 
@@ -101,7 +102,7 @@
 
 ## 3. 測試案例
 
-> 以下 30 個案例依 `frontend/tests/` 實際 30 個測試檔、143 個 `test()` 編排（2026/12/23）；Reference 只列對應的 SRD v0.5 需求代碼。
+> 以下依功能分成 33 組 BF-TC 案例。測試執行器另計 156 項，含父測試與子測試。詳見[訂單整合測試報告](docs/order-integration.md)。
 
 ### 3.1 測試案例
 
@@ -119,7 +120,7 @@
 | BF-TC-010 | 單品／整筆備註與再點一次 | MEN-08、MEN-09 | Medium | 1. 執行 `order-notes-reorder.test.js` | 備註以 `p_note` 與品項 note 送出；再點一次只帶可用品項與原數量、略過不可用；最近 5 筆已完成訂單不重複 | 無 |
 | BF-TC-011 | 我的最愛讀寫與篩選 | MEN-11 | Medium | 1. 執行 `favorites.test.js` | 使用 `favorite_menu_ids`；缺損／非陣列回空；過濾無效與重複 id；toggle 不改動輸入陣列；只保留仍在菜單的收藏 | 無 |
 | BF-TC-012 | 預估取餐倒數 | MEN-12 | Medium | 1. 執行 `pickup-countdown.test.js` | 倒數目標優先序 `estimatedReadyAt` > `pickupTime` > `readyAt` > `minutes + baseline`；文字格式、歸零、終態、跨午夜與無效時間皆正確 | 無 |
-| BF-TC-013 | 顧客取消／修改 pending 訂單 | MEN-13 | Medium | 1. 執行 `guest-cancel-modify.test.js` | 本機訂單只有 pending 可取消；修改還原購物車保留口味、單品備註、整筆備註並略過不可用品項；遠端外帶子單還原到子購物車不帶 `ownerSeat`；schema 只允許 pending 且有合法收據者取消或更新 | 無 |
+| BF-TC-013 | 取消訂單與購物車還原函式 | MEN-13 | Medium | 執行 `guest-cancel-modify.test.js` | 只有待接單訂單可取消。還原函式保留可用品項、口味與備註。原單修改另見 BF-TC-033 | 無 |
 | BF-TC-014 | 取餐時段容量與備餐工作量預估 | MEN-03、MEN-14、STA-06 | High | 1. 執行 `pickup-schedule.test.js`、`pickup-recommendation.test.js`（23:30 後 `slots` 可能為空，測試以 fallback 時段或 skip 容量段處理） | 時段容量正確限制預約單；每筆備餐分鐘 = 5 + ceil(總數量 / 3)，佇列預估 = 15 + Σ 各筆備餐分鐘；`findNextAvailableSlot` 回傳最早仍有容量的時段 | 無 |
 | BF-TC-015 | 訂單排序與看板分欄 | STA-01、MAN-01 | Medium | 1. 執行 `order-sort.test.js`、`order-board.test.js` | cancelled 分頁已付款優先、completed 分頁未付款優先，同組內新→舊，其他分頁維持舊→新；看板 pending 進左欄、accepted／making 進右欄，取餐方式篩選同時套用兩欄 | 無 |
 | BF-TC-016 | 店家批次操作部分失敗 | MAN-01 | Medium | 1. 執行 `owner-batch.test.js` | 全部成功時 `succeeded` 含全部且 `failed` 為空；部分失敗時保留失敗訂單與錯誤訊息、成功的照常完成；空選取不呼叫更新 | 無 |
@@ -137,6 +138,9 @@
 | BF-TC-028 | schema 與 migrations 可重複套用 | MAN-02 | High | 1. 執行 `schema-migrations.test.js` | migrations 依檔名順序套用於 schema 之上、可重複執行，且提供 menu／guest_orders／cancelled；單獨 `schema.sql` 亦支援 | 無 |
 | BF-TC-029 | 購物車與本機資料容錯 | MEN-02、NF-04 | Low | 1. 執行 `customer-polish.test.js` | `isEscapeKey` 只辨識 Escape；清除待送出結帳不誤刪其他鍵；依模式／座位計數已存購物車 | 無 |
 | BF-TC-030 | 導覽參數保留與分頁捲動 | MEN-06 | Low | 1. 執行 `menu-options.test.js` 的導覽測項、`tab-scroll.test.js` | 顧客查詢參數保留；分類頁籤捲動在左右有空間時置中、邊界 clamp、無溢出回 0 | 無 |
+| BF-TC-031 | 斷線與恢復提示 | MEN-01、MEN-02 | High | 執行 `connection-notice.test.js` | 正常輪詢不提示。斷線時顯示警告，需重新讀取菜單時等待成功才顯示恢復 | 無 |
+| BF-TC-032 | 服務讀取失敗提示 | MEN-01 | Medium | 執行 `service-notice.test.js` | 各項讀取錯誤分別清除，權限與寫入錯誤不觸發讀取提示，離線提示優先 | 無 |
+| BF-TC-033 | 訪客與店家訂單整合 | MEN-02、MEN-13、STA-01 | High | 執行 `order-integration.test.js` | 雙方查詢結果一致。待接單可原單修改或取消，已接單或缺收據時無法修改 | PGlite |
 
 ## 4. 測試工作指派與時程
 
@@ -156,6 +160,7 @@
 | 0.2 | 12/22 | v0.2 依 STD 範本重整章節 |
 | 0.3 | 12/22 | v0.3 重構＋擴充 30 案例＋修正追溯表 |
 | 0.4 | 12/23 | v0.4 修正測試時間依賴、更新 143 測項實測與文件對應 |
+| 0.5 | 12/23 | 重跑自動化測試、靜態檢查與建置，整理線上實測結果 |
 
 ---
 
@@ -195,24 +200,33 @@
 | BF-TC-028 | Pass | schema 與 migrations 可重複套用 |
 | BF-TC-029 | Pass | 購物車與本機資料容錯正確 |
 | BF-TC-030 | Pass | 導覽參數保留與分頁捲動正確 |
-| **RATE** | **100%** | 143/143 |
+| BF-TC-031 | Pass | 斷線、重連與菜單讀取失敗後恢復皆符合預期 |
+| BF-TC-032 | Pass | 讀取錯誤分別清除，離線時優先顯示斷線提示 |
+| BF-TC-033 | Pass | 隔離資料庫中 7 個訂單子案例通過 |
+| **RATE** | **100%** | 33/33 組自動化案例 |
 
 ### 5.1.1 實際執行摘要
 
-- **測試檔數**：30 個 `.test.js`（`frontend/tests/` 目錄，143 個 `test()` 全數）
-- **測項數**：143；通過：143；失敗：0；跳過：0
-- **通過率**：100%（143/143）
-- **時間依賴修正**：已修正 pickup-schedule.test.js 的時間依賴（23:30 後當日無時段），修正後重跑 143/143 通過
+- **測試檔數**：`frontend/tests/` 下共 33 個測試檔
+- **測項數**：156 項全數通過，失敗、取消及跳過均為 0
+- **通過率**：100%（156/156）
+- **訂單整合**：在 `frontend/` 執行 `node --test tests/order-integration.test.js`，共 1 個父測試與 7 個子測試，已計入上述總數。
 - **`npm run lint`**：exit code 0（0 errors）
-- **`npm run build`**：exit code 0，Vite 8.3.4 生產建置成功，165 modules transformed，輸出 `dist/index.html 0.71 kB`、`dist/assets/egg-pancake-*.js 95.27 kB`、`burger-*.js 97.79 kB`、`toast-*.js 103.91 kB`、`index-BuNC4jEx.css 135.45 kB (gzip 19.44 kB)`、`index-BSrY1uF0.js 677.43 kB (gzip 200.96 kB)`；警告 `(!) Some chunks are larger than 500 kB after minification.` 僅為提示，不影響建置成功
-- **執行日期**：2026/12/22–23；Node v22.23.5
+- **`npm run build`**：Vite 8.3.4 成功轉換 171 個模組並產生 `dist/`（436 ms）。
+- **執行日期**：2026/12/23，Node.js v24.24.0
 - **Lighthouse 結果**（2026/12/19，線上站三頁）：a11y 1.0、Best Practices 1.0、SEO 1.0
+
+### 5.1.2 瀏覽器實測範圍
+
+- Vercel 顧客端已核對菜單、取餐時段、排隊資訊、送單、查詢、取消與原單修改（TC-API-01、02、03、06、07、08、11）。D01 已取消。D02 由一份 NT$35 改為兩份 NT$70，畫面保留原單號與備註，最後觀察到的狀態為等待接單。
+- 本機已確認離線時停用送單、重連後恢復按鈕，以及清空修改內容後禁止儲存。線上仍待驗證店家接單與雙端同步、修正後的斷線重連及接單後拒絕修改（TC-API-04、05、09、10、12）。
+- [分環境測試紀錄與重測步驟](docs/order-integration.md)另列各項證據，手動結果不計入自動化通過率。
 
 ---
 
 ### 5.2 缺失報告
 
-> **說明**：本文件未偵測到實際缺失的測試案例（143/143 全過），故此欄位以「無遺漏」為原則，僅列出已知項目向下的改善空間。缺失標號使用 001、002… 編號；修復狀態可分為 Open、Ongoing、Closed。
+> 自動化測試通過率只涵蓋已執行的案例。下表另列已知風險與尚待驗證的項目。
 
 | 缺失標號 | 缺失嚴重性 | 缺失說明 | 測試案例編號 | 缺失負責人 | 修復狀態 | 修復說明 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -222,7 +236,7 @@
 | 004 | Low | 150 人同時線上承載量尚未量測 | — | 團隊 | Open | 上線前應進行負載測試 |
 | 005 | Low | NF-03／NF-04 保存與備份策略僅文件規劃，未於測試環境演練 | — | 團隊 | Open | 建議於 CI/CD 中加入備份還原測試 |
 
-> **說明**：以上缺失項目依 TD 現有內容與 git log 整理，負責人未指派者標註「團隊」，狀態 Open 表示尚未處理。本欄位未列入「143/143 全數通過，無遺漏項」的計算範圍。
+> 未指派負責人的項目標註「團隊」。Open 表示尚待處理。
 
 ---
 
@@ -233,8 +247,8 @@
 | Req. No. | Test Case # | Verification |
 | --- | --- | --- |
 | USR-01 | BF-TC-023 | Verified（角色判定）；正式 OAuth 登入流程未驗證（待 Owner 設定 Redirect URLs） |
-| MEN-01 | BF-TC-007 | Verified |
-| MEN-02 | BF-TC-001、BF-TC-002、BF-TC-029 | Verified |
+| MEN-01 | BF-TC-007、BF-TC-032 | Verified |
+| MEN-02 | BF-TC-001、BF-TC-002、BF-TC-029、BF-TC-031、BF-TC-033 | Verified |
 | MEN-03 | BF-TC-003、BF-TC-014 | Verified |
 | MEN-04 | BF-TC-027 | Verified（摘要平均／最近兩則） |
 | MEN-05 | BF-TC-025、BF-TC-027 | Verified |
@@ -245,10 +259,10 @@
 | MEN-10 | BF-TC-008 | Verified |
 | MEN-11 | BF-TC-011 | Verified |
 | MEN-12 | BF-TC-012 | Verified |
-| MEN-13 | BF-TC-013 | Verified |
+| MEN-13 | BF-TC-013、BF-TC-033 | Verified |
 | MEN-14 | BF-TC-014 | Verified |
 | MEN-15 | BF-TC-004、BF-TC-005 | Verified |
-| STA-01 | BF-TC-012、BF-TC-015、BF-TC-019 | Verified |
+| STA-01 | BF-TC-012、BF-TC-015、BF-TC-019、BF-TC-033 | Verified |
 | STA-02 | 缺涵蓋（5 秒輪詢間隔無自動化測項） | 未驗證 |
 | STA-03 | BF-TC-018 | Verified |
 | STA-04 | 缺涵蓋（多筆訂單頁籤切換無自動化測項） | 未驗證 |
