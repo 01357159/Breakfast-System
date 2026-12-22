@@ -1579,8 +1579,8 @@
 
 @media screen and (max-width: 540px) {
   .menu-header {
-    padding: 12px 14px;
-    gap: 8px;
+    padding: 8px 14px;
+    gap: 6px;
   }
 
   .menu-header-main,
@@ -1590,6 +1590,11 @@
 
   .menu-header-main {
     gap: 6px;
+  }
+
+  .menu-back-btn {
+    width: 32px;
+    height: 32px;
   }
 
   .menu-title-text {
@@ -1614,15 +1619,32 @@
   }
 
   .menu-status-check-btn {
-    min-height: 36px;
-    padding: 6px 12px;
+    min-height: 34px;
+    padding: 4px 10px;
     font-size: 12px;
     white-space: nowrap;
     flex-shrink: 0;
   }
 
+  .menu-search-row {
+    padding: 8px 12px 0;
+  }
+
+  .menu-search-input {
+    min-height: 40px;
+    padding: 8px 36px 8px 12px;
+    font-size: 13px;
+  }
+
   .menu-tabs-horizontal {
-    padding-right: 32px;
+    padding: 6px 32px 6px 12px;
+    gap: 6px;
+  }
+
+  .menu-tab-chip {
+    min-height: 32px;
+    padding: 4px 12px;
+    font-size: 12px;
   }
 
   .menu-eval-btn {
@@ -1637,6 +1659,67 @@
 
   .menu-scroll-area {
     padding: 12px 12px 124px;
+  }
+
+  .menu-item-card {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .menu-item-image {
+    width: 64px;
+    height: 64px;
+    min-width: 64px;
+    max-width: 64px;
+    flex: 0 0 64px;
+  }
+
+  .menu-item-image-fallback {
+    font-size: 28px;
+  }
+
+  .menu-item-row {
+    gap: 4px;
+  }
+
+  .menu-item-price-group {
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+
+  /* 觸控目標至少 44px，避免誤觸卡片開啟客製化彈窗 */
+  .menu-like-btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+
+  .menu-fav-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .menu-plus-btn:not(.soldout):not(:disabled) {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .counter-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .counter-num {
+    padding: 0 4px;
   }
 
   .menu-footer-stack {

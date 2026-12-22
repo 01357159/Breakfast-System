@@ -28,7 +28,7 @@ export default function AuthControls({ owner = false, compact = false }) {
       <button type="button" disabled={disabled} onClick={signOut}>登出</button>
     </> : <>
       <button type="button" className="auth-signin-btn" disabled={disabled} onClick={() => openPage('signin')}>
-        {auth.loading ? '確認登入中…' : owner ? '店家登入' : '登入'}
+        {auth.loading ? '登入中…' : owner ? '店家登入' : '登入'}
       </button>
       {!owner && <button type="button" className="auth-signup-btn" disabled={disabled} onClick={() => openPage('signup')}>註冊</button>}
     </>}

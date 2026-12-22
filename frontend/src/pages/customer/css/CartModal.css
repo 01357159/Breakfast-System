@@ -272,6 +272,43 @@
   transition: background-color 0.15s, color 0.15s;
 }
 
+/* 手機：品名完整換行，操作列獨立一行（數量／小計／移除） */
+@media screen and (max-width: 600px) {
+  .cart-modal-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .cart-item-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+
+  .cart-item-actions {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .cart-item-subtotal {
+    margin-left: auto;
+  }
+
+  .cart-item-remove {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+
+  .cart-modal-body {
+    padding-bottom: 92px;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .cart-item-remove:hover:not(:disabled) {
     background-color: var(--danger-soft);

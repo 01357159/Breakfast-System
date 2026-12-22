@@ -1,6 +1,21 @@
 // src/data/menuData.js
 
-const DEFAULT_MENU = [
+// 固定選項群組 id，讓預設菜單與線上 migration（20261222_menu_categories_options.sql）一致。
+function createFoodOptionGroups(itemId, primaryGroup) {
+  return [primaryGroup, {
+    id: `opt-group-${itemId}-additions`,
+    name: '加料',
+    type: 'multi',
+    required: false,
+    choices: [
+      { id: `food-add-egg-${itemId}`, label: '加蛋', priceDelta: 10 },
+      { id: `food-add-cheese-${itemId}`, label: '加起司', priceDelta: 10 },
+      { id: `food-add-ham-${itemId}`, label: '加火腿', priceDelta: 10 },
+    ],
+  }];
+}
+
+export const DEFAULT_MENU = [
   // ================= 1. 酥脆蛋餅 ================
   { id: 101, category: 'omelet', name: '原味蛋餅', price: 25, description: '經典酥脆蛋餅皮', image: '', available: true, tags: ['招牌'] },
   { id: 102, category: 'omelet', name: '起司蛋餅', price: 35, description: '香濃起司內餡', image: '', available: true },
@@ -25,8 +40,25 @@ const DEFAULT_MENU = [
   { id: 302, category: 'burger', name: '培根漢堡', price: 30, description: '香煎培根', image: '', available: true },
   { id: 303, category: 'burger', name: '肉鬆漢堡', price: 30, description: '古早味香酥肉鬆', image: '', available: true },
   { id: 304, category: 'burger', name: '起司漢堡', price: 30, description: '香濃起司片', image: '', available: true },
-  { id: 305, category: 'burger', name: '法式(甜)土司', price: 35, description: '抹醬：奶油/草莓/花生/椰香/巧克力', image: '', available: true },
-  { id: 306, category: 'burger', name: '法式(鹹)土司', price: 40, description: '火腿或培根', image: '', available: true },
+  { id: 305, category: 'toast', name: '法式(甜)土司', price: 35, description: '法式吐司搭配自選抹醬', image: '', available: true,
+    optionGroups: createFoodOptionGroups(305, {
+      id: 'opt-group-305-spread', name: '抹醬', type: 'single', required: true,
+      choices: [
+        { id: 'choice-305-butter', label: '奶油', priceDelta: 0 },
+        { id: 'choice-305-strawberry', label: '草莓', priceDelta: 0 },
+        { id: 'choice-305-peanut', label: '花生', priceDelta: 0 },
+        { id: 'choice-305-coconut', label: '椰香', priceDelta: 0 },
+        { id: 'choice-305-chocolate', label: '巧克力', priceDelta: 0 },
+      ],
+    }) },
+  { id: 306, category: 'toast', name: '法式(鹹)土司', price: 40, description: '法式吐司搭配火腿或培根', image: '', available: true,
+    optionGroups: createFoodOptionGroups(306, {
+      id: 'opt-group-306-flavor', name: '口味', type: 'single', required: true,
+      choices: [
+        { id: 'choice-306-ham', label: '火腿', priceDelta: 0 },
+        { id: 'choice-306-bacon', label: '培根', priceDelta: 0 },
+      ],
+    }) },
   { id: 307, category: 'burger', name: '豬肉漢堡', price: 35, description: '經典多汁豬肉排', image: '', available: true },
   { id: 308, category: 'burger', name: '大亨堡 (不含蛋)', price: 40, description: '美式熱狗大亨堡', image: '', available: true },
   { id: 309, category: 'burger', name: '照燒漢堡', price: 35, description: '特製日式照燒醬汁', image: '', available: true },
@@ -41,9 +73,9 @@ const DEFAULT_MENU = [
   { id: 318, category: 'burger', name: '燻雞蛋漢堡', price: 50, description: '煙燻雞肉與雞蛋', image: '', available: true },
   { id: 319, category: 'burger', name: '起司豬排漢堡', price: 50, description: '香濃起司豬排', image: '', available: true },
   { id: 320, category: 'burger', name: '酥炸鱈魚漢堡', price: 55, description: '金黃酥脆鱈魚排', image: '', available: true },
-  { id: 321, category: 'burger', name: '總匯(豬肉)蛋', price: 65, description: '澎湃多層次總匯', image: '', available: true },
+  { id: 321, category: 'toast', name: '總匯(豬肉)蛋', price: 65, description: '澎湃多層次總匯', image: '', available: true },
   { id: 322, category: 'burger', name: '卡啦雞腿漢堡', price: 60, description: '外皮酥脆，肉質鮮嫩', image: '', available: true },
-  { id: 323, category: 'burger', name: '總匯(里肌)蛋', price: 70, description: '里肌肉澎湃總匯', image: '', available: true },
+  { id: 323, category: 'toast', name: '總匯(里肌)蛋', price: 70, description: '里肌肉澎湃總匯', image: '', available: true },
   { id: 324, category: 'burger', name: '辣雞腿漢堡', price: 65, description: '香辣夠勁雞腿排', image: '', available: true, tags: ['人氣', '微辣'] },
   { id: 325, category: 'burger', name: '香烤雞腿漢堡', price: 65, description: '鮮嫩多汁香烤雞腿', image: '', available: true },
   { id: 326, category: 'burger', name: '西西里雞腿漢堡', price: 65, description: '義式西西里風味雞腿', image: '', available: true },
@@ -61,7 +93,14 @@ const DEFAULT_MENU = [
   { id: 409, category: 'cheese_pie', name: '雞排乳酪餅', price: 50, description: '金黃雞排', image: '', available: true },
 
   // ================= 5. 招牌 / 美寶堡 / 丹麥吐司 =================
-  { id: 501, category: 'signature', name: '鐵板麵', price: 40, description: '黑胡椒/蘑菇鐵板麵', image: '', available: true },
+  { id: 501, category: 'signature', name: '鐵板麵', price: 40, description: '現點現炒鐵板麵', image: '', available: true,
+    optionGroups: createFoodOptionGroups(501, {
+      id: 'opt-group-501-flavor', name: '口味', type: 'single', required: true,
+      choices: [
+        { id: 'choice-501-blackpepper', label: '黑胡椒', priceDelta: 0 },
+        { id: 'choice-501-mushroom', label: '蘑菇', priceDelta: 0 },
+      ],
+    }) },
   { id: 502, category: 'signature', name: '歐姆蛋 (火腿)', price: 35, description: '滑嫩歐姆蛋包火腿', image: '', available: true },
   { id: 503, category: 'signature', name: '歐姆蛋 (培根)', price: 40, description: '滑嫩歐姆蛋包培根', image: '', available: true },
   { id: 504, category: 'signature', name: '歐姆蛋 (燻雞)', price: 45, description: '滑嫩歐姆蛋包燻雞', image: '', available: true },
@@ -343,13 +382,14 @@ function normalizeDrinkGroup(drinkItems) {
   };
 }
 
-// 非飲料：套餐不套食物預設；食物只在 optionGroups 為 undefined/null 時套加料（「不要」改由客製化備註填寫）。
+// 非飲料：套餐不套食物預設；小點／炸物不加主餐加料（備註框仍可用）；其餘食物只在 optionGroups 為 undefined/null 時套加料。
 // 已有陣列（含空陣列）一律保留，尊重老闆設定。
 function normalizeFoodItem(item) {
   if (Array.isArray(item.optionGroups)) {
     return { ...item, optionGroups: cloneOptionGroups(item.optionGroups) };
   }
   if (item.category === 'combo') return { ...item };
+  if (item.category === 'snacks') return { ...item, optionGroups: [] };
   return {
     ...item,
     optionGroups: [
@@ -361,7 +401,7 @@ function normalizeFoodItem(item) {
 /**
  * 對菜單項目進行正規化（不 mutate 輸入，回傳新陣列）：
  * - 飲料：合併 (大)/(中) 為單一品項，套用容量/甜度/冰塊選項群組；已存 optionGroups 者保留。
- * - 食物：未設定 optionGroups 時套用預設加料群組；套餐不套。
+ * - 食物：未設定 optionGroups 時套用預設加料群組；小點／炸物與套餐不套。
  * - 保留其他欄位（tags/includes/image/available 等）與原順序。
  */
 export function normalizeMenuItems(items) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeMenuItems, DEFAULT_OPTION_GROUPS, isComboAvailable } from '../src/data/menuData.js';
+import { normalizeMenuItems, DEFAULT_OPTION_GROUPS, DEFAULT_MENU, isComboAvailable } from '../src/data/menuData.js';
 import {
   itemPriceWithOptions,
   flavorFromOrderItemName,
@@ -132,6 +132,96 @@ test('normalizeMenuItems 食物預設只有加料（不要改由備註填寫）�
 
   assert.ok(DEFAULT_OPTION_GROUPS.DRINK_SWEETNESS.choices.some((c) => c.label === '正常'));
   assert.ok(!DEFAULT_OPTION_GROUPS.DRINK_SWEETNESS.choices.some((c) => c.label === '正常冰'));
+});
+
+test('DEFAULT_MENU：305/306/321/323 分類為 toast，501/305/306 有必選口味／抹醬群組與加料', () => {
+  const byId = Object.fromEntries(DEFAULT_MENU.map((item) => [String(item.id), item]));
+  for (const id of ['305', '306', '321', '323']) {
+    assert.equal(byId[id].category, 'toast', id);
+  }
+
+  const expected = {
+    501: {
+      groupId: 'opt-group-501-flavor', name: '口味',
+      choices: [['choice-501-blackpepper', '黑胡椒'], ['choice-501-mushroom', '蘑菇']],
+      description: '現點現炒鐵板麵',
+    },
+    305: {
+      groupId: 'opt-group-305-spread', name: '抹醬',
+      choices: [
+        ['choice-305-butter', '奶油'], ['choice-305-strawberry', '草莓'],
+        ['choice-305-peanut', '花生'], ['choice-305-coconut', '椰香'],
+        ['choice-305-chocolate', '巧克力'],
+      ],
+      description: '法式吐司搭配自選抹醬',
+    },
+    306: {
+      groupId: 'opt-group-306-flavor', name: '口味',
+      choices: [['choice-306-ham', '火腿'], ['choice-306-bacon', '培根']],
+      description: '法式吐司搭配火腿或培根',
+    },
+  };
+  for (const [id, config] of Object.entries(expected)) {
+    const item = byId[id];
+    assert.equal(item.description, config.description, id);
+    const [flavorGroup, additionsGroup] = item.optionGroups;
+    assert.equal(flavorGroup.id, config.groupId);
+    assert.equal(flavorGroup.name, config.name);
+    assert.equal(flavorGroup.type, 'single');
+    assert.equal(flavorGroup.required, true);
+    assert.deepEqual(flavorGroup.choices.map((c) => [c.id, c.label, c.priceDelta]), config.choices.map(([choiceId, label]) => [choiceId, label, 0]));
+
+    assert.equal(additionsGroup.id, `opt-group-${id}-additions`);
+    assert.equal(additionsGroup.name, '加料');
+    assert.equal(additionsGroup.type, 'multi');
+    assert.equal(additionsGroup.required, false);
+    assert.deepEqual(additionsGroup.choices.map((c) => [c.label, c.priceDelta]), [
+      ['加蛋', 10], ['加起司', 10], ['加火腿', 10],
+    ]);
+
+    const ids = item.optionGroups.flatMap((g) => [g.id, ...g.choices.map((c) => c.id)]);
+    assert.equal(new Set(ids).size, ids.length, `${id} 選項 id 需唯一`);
+  }
+});
+
+test('normalizeMenuItems 小點／炸物不套主餐加料，其他食物維持預設加料', () => {
+  const snack = normalizeMenuItems([{ id: 601, category: 'snacks', name: '荷包蛋 (全熟)', price: 15 }])[0];
+  assert.deepEqual(snack.optionGroups, []);
+
+  const customGroups = [{
+    id: 'g', name: '辣度', type: 'single', required: true,
+    choices: [{ id: 'c', label: '小辣', priceDelta: 0 }],
+  }];
+  const customizedSnack = normalizeMenuItems([
+    { id: 602, category: 'snacks', name: '荷包蛋 (半熟)', price: 15, optionGroups: customGroups },
+  ])[0];
+  assert.deepEqual(customizedSnack.optionGroups, customGroups);
+
+  for (const category of ['omelet', 'toast', 'burger', 'cheese_pie', 'signature']) {
+    const item = normalizeMenuItems([{ id: 101, category, name: '測試餐點', price: 25 }])[0];
+    assert.deepEqual(item.optionGroups.map((g) => g.name), ['加料'], category);
+  }
+
+  const snacks = normalizeMenuItems(DEFAULT_MENU.filter((item) => item.category === 'snacks'));
+  assert.ok(snacks.length > 0);
+  assert.ok(snacks.every((item) => Array.isArray(item.optionGroups) && item.optionGroups.length === 0));
+});
+
+test('itemPriceWithOptions / flavorFromOrderItemName 支援 501/305/306 新選項群組', () => {
+  const menu = normalizeMenuItems(DEFAULT_MENU);
+  const noodle = menu.find((item) => item.id === 501);
+  const sweetToast = menu.find((item) => item.id === 305);
+  const savoryToast = menu.find((item) => item.id === 306);
+
+  assert.equal(itemPriceWithOptions(noodle, '黑胡椒'), 40);
+  assert.equal(itemPriceWithOptions(noodle, '蘑菇／加蛋'), 50);
+  assert.equal(itemPriceWithOptions(sweetToast, '草莓'), 35);
+  assert.equal(itemPriceWithOptions(sweetToast, '巧克力／加起司'), 45);
+  assert.equal(itemPriceWithOptions(savoryToast, '火腿'), 40);
+
+  assert.equal(flavorFromOrderItemName('鐵板麵（黑胡椒／加蛋）', noodle), '黑胡椒／加蛋');
+  assert.equal(flavorFromOrderItemName('法式(甜)土司（草莓）', sweetToast), '草莓');
+  assert.equal(flavorFromOrderItemName('法式(鹹)土司（培根）', savoryToast), '培根');
 });
 
 test('套餐 includes 舊飲料尺寸名稱仍能對應合併後的飲料品項', () => {
