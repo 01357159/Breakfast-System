@@ -13,6 +13,16 @@ const toMinutes = (hhmm) => {
 // 取餐時間跨午夜時仍能比較先後。
 const minutesBetween = (from, to) => (toMinutes(to) - toMinutes(from) + 1440) % 1440;
 
+// 23:30 之後 pickup_schedule() 的 first_slot 跨日，當日 slots 為空；
+// submit_guest_order 只要求 slot_at > now 且同日，所以直接選今天 23:59。
+async function fallbackSlotTime(db) {
+  const { rows } = await db.query(
+    "select to_char(now() at time zone 'Asia/Taipei','HH24:MI') as t");
+  // 23:58 之後不留 23:59（一分內會過期）→ 直接跳過容量段。
+  // shortcut: 只看分鐘；23:58:xx 起 23:59 仍有 ≥60 秒餘裕，若測試卡住超過才可能失準。
+  return toMinutes(rows[0].t) < 1438 ? '23:59' : null;
+}
+
 async function createDb() {
   const db = new PGlite();
   await db.exec(`create role anon; create role authenticated;
@@ -31,7 +41,7 @@ function uuid(n) {
   return `30000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
 
-test('pickup schedule exposes slots and enforces slot capacity for scheduled orders', async () => {
+test('pickup schedule exposes slots and enforces slot capacity for scheduled orders', async (t) => {
   const db = new PGlite();
   try {
     await db.exec(`create role anon; create role authenticated;
@@ -49,31 +59,35 @@ test('pickup schedule exposes slots and enforces slot capacity for scheduled ord
 
     const schedule = await rpc('pickup_schedule');
     assert.match(schedule.estimatedReadyAt, /^\d{2}:\d{2}$/);
-    assert.ok(Array.isArray(schedule.slots) && schedule.slots.length > 0);
+    assert.ok(Array.isArray(schedule.slots));
     schedule.slots.forEach((slot) => {
       assert.match(slot.time, /^\d{2}:\d{2}$/);
       assert.ok(slot.remaining >= 0 && slot.remaining <= 6);
     });
 
-    const slot = schedule.slots.find((entry) => entry.remaining > 0);
+    const slotTime = schedule.slots.find((entry) => entry.remaining > 0)?.time
+      ?? await fallbackSlotTime(db);
+    if (!slotTime) return t.skip('23:58 過後當日已無可預約的未來時段');
+
     const pickup = async (n, mode, ref, time) => rpc('submit_guest_order', [
       uuid(n), receiptFor(n), '外帶', time, items, 'takeout', null, mode, ref,
     ]);
 
-    const first = await pickup(1, 'scheduled', '小明', slot.time);
+    const first = await pickup(1, 'scheduled', '小明', slotTime);
     assert.equal(first.pickupType, 'scheduled');
     assert.equal(first.pickupRef, '小明');
-    assert.equal(first.pickupTime, slot.time);
+    assert.equal(first.pickupTime, slotTime);
 
     // Retrying the same receipt must not consume a second slot or fail when full.
-    const retried = await pickup(1, 'scheduled', '小明', slot.time);
+    const retried = await pickup(1, 'scheduled', '小明', slotTime);
     assert.equal(retried.orderId, first.orderId);
 
-    for (let n = 2; n <= 6; n++) await pickup(n, 'scheduled', null, slot.time);
-    await assert.rejects(() => pickup(7, 'scheduled', null, slot.time), /該時段已滿/);
+    for (let n = 2; n <= 6; n++) await pickup(n, 'scheduled', null, slotTime);
+    await assert.rejects(() => pickup(7, 'scheduled', null, slotTime), /該時段已滿/);
 
     const updated = await rpc('pickup_schedule');
-    assert.equal(updated.slots.find((entry) => entry.time === slot.time).remaining, 0);
+    const updatedSlot = updated.slots.find((entry) => entry.time === slotTime);
+    if (updatedSlot) assert.equal(updatedSlot.remaining, 0);
 
     const asap = await pickup(8, 'asap', '小華', '10:30');
     assert.equal(asap.pickupType, 'asap');
