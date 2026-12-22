@@ -591,7 +591,14 @@ export default function Menu() {
   const togglePickerChoice = (groupKey, label, isSingle) => {
     setPickerSelection((prev) => {
       const current = prev[groupKey] || [];
-      if (isSingle) return { ...prev, [groupKey]: [label] };
+      
+      if (isSingle) {
+        return {
+          ...prev,
+          [groupKey]: current.includes(label) ? [] : [label],
+        };
+      }
+
       return {
         ...prev,
         [groupKey]: current.includes(label)
