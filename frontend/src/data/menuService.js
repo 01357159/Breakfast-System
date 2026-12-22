@@ -1,4 +1,5 @@
 
+import { reportRead } from '../lib/serviceNotice';
 import { supabase } from '../lib/supabase';
 
 // 從 Supabase 讀取菜單
@@ -7,7 +8,8 @@ export async function getRemoteMenu() {
     throw new Error('Supabase 尚未設定');
   }
 
-  const { data, error } = await supabase.rpc('get_menu');
+  const { data, error, status } = await supabase.rpc('get_menu');
+  reportRead(window, 'get_menu', status);
 
   if (error) {
     throw new Error(`讀取菜單失敗：${error.message}`);

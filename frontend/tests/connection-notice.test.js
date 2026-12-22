@@ -40,3 +40,15 @@ test('initial offline state, repeated disconnect and cleanup in local mode', () 
   change(true);
   assert.deepEqual(events, ['offline', 'online', 'offline']);
 });
+
+test('a failed menu read while online stays visible until the next success', () => {
+  const { events, notice, expire } = setup();
+  notice.failed();
+  notice.recovered();
+  notice.failed();
+  expire();
+  assert.deepEqual(events, ['retrying', 'online', 'retrying']);
+  notice.recovered();
+  assert.equal(events.at(-1), 'online');
+  notice.stop();
+});

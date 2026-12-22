@@ -30,7 +30,10 @@ export function watchConnection(browser, notify, refreshMenu) {
   return {
     recovered,
     failed() {
-      if (waiting && browser.navigator.onLine) notify('retrying');
+      if (!browser.navigator.onLine) return;
+      browser.clearTimeout(timer);
+      waiting = true;
+      notify('retrying');
     },
     stop() {
       browser.clearTimeout(timer);
