@@ -840,6 +840,28 @@
   }
 }
 
+/* 後台列印提示 toast：不再開瀏覽器列印對話框，只固定在畫面下方置中顯示，3.5 秒後消失。 */
+.printed-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 1200;
+  max-width: calc(100vw - 24px);
+  padding: 12px 20px;
+  border: 1px solid var(--brand, #d9480f);
+  border-radius: var(--radius-md, 12px);
+  background: var(--ink, #2a211b);
+  color: #fffaf3;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: var(--shadow-lg, 0 16px 40px rgba(74, 47, 24, 0.16));
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
 /* 廚房列印單：平常隱藏，只有 body.order-printing 且列印時顯示，黑白高對比。 */
 .order-print-sheet {
   display: none;

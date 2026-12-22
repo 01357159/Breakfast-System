@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { formatOrderNo, isPaidOrder, normalizeOrderType, shortOrderId } from '../../data/orderTypes';
 import { setOrderStatus } from '../../data/orderService';
 import { runBatchStatusUpdate } from './batchOrderStatus';
@@ -291,12 +290,11 @@ export default function Order({
   // 是否已送出收款：搭配 orders / busyOrder 推導付款頁狀態，不需額外 effect
   const [submitted, setSubmitted] = useState(false);
   const [payFailed, setPayFailed] = useState(false);
-  const [printOrder, setPrintOrder] = useState(null);
+  const [printedNotice, setPrintedNotice] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchMessage, setBatchMessage] = useState('');
   const [printQueue, setPrintQueue] = useState([]);
-  const printingRef = useRef(false);
   const seenOrderIdsRef = useRef(null);
   const safeTypeFilter = typeFilter || 'all';
 
@@ -324,28 +322,25 @@ export default function Order({
     setPayFailed(false);
   }
 
-  // 列印廚房出單：先讓 portal 內容上版面，再呼叫瀏覽器列印；afterprint 後清掉狀態。
+  // 後台已不真的開列印對話框，只顯示「已列印」toast；每則新提示都重新計時 3.5 秒。
+  const notifyPrinted = useCallback((ordersOrIds) => {
+    const list = Array.isArray(ordersOrIds) ? ordersOrIds : [ordersOrIds];
+    const labels = list
+      .map((item) => (typeof item === 'string' ? formatOrderNo({ orderId: item }) : formatOrderNo(item)))
+      .filter(Boolean);
+    if (labels.length === 0) return;
+    // 每次建立新物件，即使同一張單重按也會重新觸發計時 effect。
+    setPrintedNotice({ text: `🖨️ 已列印 ${labels.join('、')}` });
+  }, []);
+
   useEffect(() => {
-    if (!printOrder) return undefined;
-    document.body.classList.add('order-printing');
-    const finish = () => {
-      document.body.classList.remove('order-printing');
-      printingRef.current = false;
-      setPrintOrder(null);
-    };
-    window.addEventListener('afterprint', finish);
-    const frame = requestAnimationFrame(() => window.print());
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('afterprint', finish);
-      document.body.classList.remove('order-printing');
-    };
-  }, [printOrder]);
+    if (!printedNotice) return undefined;
+    const timer = setTimeout(() => setPrintedNotice(null), 3500);
+    return () => clearTimeout(timer);
+  }, [printedNotice]);
 
   function handlePrint(order) {
-    if (printingRef.current) return;
-    printingRef.current = true;
-    setPrintOrder(order);
+    notifyPrinted([order]);
   }
 
   const enqueueAutoPrint = useCallback((...orderIds) => {
@@ -371,19 +366,23 @@ export default function Order({
     if (ok) enqueueAutoPrint(order.orderId);
   }
 
-  // 接受後自動印廚房單：等 orders 刷新（拿到 pickupNo、狀態不再是 pending）才印；
-  // 印完由 printOrder effect 清掉狀態後，這裡再處理佇列下一筆。
+  // 自動列印提示：等 orders 刷新（狀態不再是 pending）才取單，一次把佇列中目前可印的訂單全部取出顯示提示；
+  // 遇到 pending 就停、找不到的 id 由 nextPrintableOrder 丟棄。
   useEffect(() => {
-    if (printOrder || printingRef.current || printQueue.length === 0) return;
-    const next = nextPrintableOrder(orders, printQueue);
-    // 佇列推進必須等 orders 刷新後才能拿到 pickupNo，再交給既有列印 effect。
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (next.queue.length !== printQueue.length) setPrintQueue(next.queue);
-    if (next.order) {
-      printingRef.current = true;
-      setPrintOrder(next.order);
+    if (printQueue.length === 0) return;
+    const printable = [];
+    let remaining = printQueue;
+    let next = nextPrintableOrder(orders, remaining);
+    while (next.order) {
+      printable.push(next.order);
+      remaining = next.queue;
+      next = nextPrintableOrder(orders, remaining);
     }
-  }, [orders, printQueue, printOrder]);
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (remaining.length !== printQueue.length) setPrintQueue(remaining);
+    if (printable.length > 0) notifyPrinted(printable);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [orders, printQueue, notifyPrinted]);
 
   async function confirmPayment() {
     if (!payingOrder || payPhase === 'submitting') return;
@@ -510,51 +509,11 @@ export default function Order({
       ? `目前沒有${typeLabel}訂單。`
       : `目前沒有${typeLabel ? `${typeLabel}的` : ''}${activeTabLabel}。`;
 
-  // 廚房單列印 portal 抽到最外層，讓收款頁（含完成畫面）觸發自動列印時也印得到
-  const printPortal = printOrder && createPortal(
-    <div className="order-print-sheet">
-      <div className="order-print-head">
-        <span className="order-print-no">{formatOrderNo(printOrder)}</span>
-        <span className="order-print-type">
-          {orderTypeOf(printOrder) === 'takeout' ? '外帶' : '內用'}
-        </span>
-      </div>
-      <div className="order-print-meta">
-        {orderTypeOf(printOrder) === 'takeout' ? (
-          <>
-            <p>取餐識別：<b>{printOrder.pickupRef || '未填寫'}</b></p>
-            {printOrder.pickupNo && <p>取餐序號：<b>{printOrder.pickupNo}</b></p>}
-            <p>
-              {printOrder.pickupType === 'scheduled' ? '預定取餐' : '盡快取餐'}：
-              {printOrder.pickupTime}
-            </p>
-          </>
-        ) : (
-          <>
-            <p>桌號：<b>{printOrder.tableId || printOrder.seat}</b></p>
-            <p>取餐時間：{printOrder.pickupTime}</p>
-          </>
-        )}
-        <p>下單時間：{printOrder.createdAt}</p>
-        <p>付款狀態：{isPaidOrder(printOrder) ? '已付款' : '未付款'}</p>
-      </div>
-      <ul className="order-print-items">
-        {printOrder.items.map((item, index) => (
-          <li key={`print-${printOrder.orderId}-${item.id}-${index}`} className="order-print-item">
-            <span className="order-print-item-name">
-              {item.name} × {item.qty}
-              {item.note && <span className="order-print-item-note">（備註：{item.note}）</span>}
-            </span>
-            <span className="order-print-item-subtotal">NT$ {item.subtotal}</span>
-          </li>
-        ))}
-      </ul>
-      {printOrder.orderNote && (
-        <p className="order-print-note">整筆備註：{printOrder.orderNote}</p>
-      )}
-      <p className="order-print-total">總金額 NT$ {printOrder.totalPrice}</p>
-    </div>,
-    document.body,
+  // 列印提示固定在畫面下方，收款頁（含完成畫面）與列表都要看得到
+  const printedToast = printedNotice && (
+    <div className="printed-toast" role="status" aria-live="polite">
+      {printedNotice.text}
+    </div>
   );
 
   if (payingOrder) {
@@ -568,7 +527,7 @@ export default function Order({
           onBack={closePayment}
           onConfirm={confirmPayment}
         />
-        {printPortal}
+        {printedToast}
       </>
     );
   }
@@ -739,7 +698,6 @@ export default function Order({
                 <button
                   type="button"
                   className="print-button"
-                  disabled={printOrder != null}
                   onClick={() => handlePrint(order)}
                 >
                   🖨️ 列印單
@@ -807,7 +765,7 @@ export default function Order({
         </>
       )}
 
-      {printPortal}
+      {printedToast}
     </section>
   );
 }
