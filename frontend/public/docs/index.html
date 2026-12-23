@@ -82,6 +82,25 @@
     }
     .card-title { font-size: 17px; font-weight: 700; }
     .card-meta { font-size: 13px; color: var(--muted); margin-top: auto; }
+    .card-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .card-links a {
+      display: inline-block;
+      padding: 5px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--tag);
+      color: var(--accent-dark);
+      text-decoration: none;
+      transition: background .15s ease, border-color .15s ease, color .15s ease;
+    }
+    .card-links a:hover, .card-links a:focus-visible {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fffcf7;
+      outline: none;
+    }
     .links {
       list-style: none;
       margin: 0;
@@ -131,18 +150,30 @@
     <main>
       <h2>專題文件</h2>
       <div class="grid">
-        <a class="card" href="SRD.pdf" target="_blank" rel="noopener">
+        <div class="card">
           <div class="card-top"><span class="card-title">SRD v0.5</span><span class="badge">PDF</span></div>
           <div class="card-meta">軟體需求文件</div>
-        </a>
-        <a class="card" href="SDD.pdf" target="_blank" rel="noopener">
+          <div class="card-links">
+            <a href="SRD.pdf" target="_blank" rel="noopener">PDF</a>
+            <a href="https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA" target="_blank" rel="noopener">HackMD ↗</a>
+          </div>
+        </div>
+        <div class="card">
           <div class="card-top"><span class="card-title">SDD v1.4</span><span class="badge">PDF</span></div>
           <div class="card-meta">軟體設計文件（含修正後 diagram）</div>
-        </a>
-        <a class="card" href="TD.pdf" target="_blank" rel="noopener">
+          <div class="card-links">
+            <a href="SDD.pdf" target="_blank" rel="noopener">PDF</a>
+            <a href="https://hackmd.io/zCZYVUxKRk2HwyGCP4ZFIg" target="_blank" rel="noopener">HackMD ↗</a>
+          </div>
+        </div>
+        <div class="card">
           <div class="card-top"><span class="card-title">TD v0.4</span><span class="badge">PDF</span></div>
           <div class="card-meta">軟體測試文件</div>
-        </a>
+          <div class="card-links">
+            <a href="TD.pdf" target="_blank" rel="noopener">PDF</a>
+            <a href="https://hackmd.io/nDZSqYxBR2mpkpYyg6Rm7g" target="_blank" rel="noopener">HackMD ↗</a>
+          </div>
+        </div>
         <a class="card" href="PPT.pptx" target="_blank" rel="noopener">
           <div class="card-top"><span class="card-title">專題成果報告</span><span class="badge">PPTX</span></div>
           <div class="card-meta">成果簡報</div>
