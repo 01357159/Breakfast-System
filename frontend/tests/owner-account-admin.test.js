@@ -16,9 +16,11 @@ async function setup() {
     create function extensions.gen_salt(text) returns text language sql as $$ select 'salt'::text $$;
     create function extensions.crypt(text, text) returns text language sql as $$ select 'hash:' || $1 $$;`);
   await db.exec(await readFile(new URL('../../supabase/schema.sql', import.meta.url), 'utf8'));
-  const migration = await readFile(new URL('../../supabase/migrations/20261223_owner_account_admin.sql', import.meta.url), 'utf8');
-  await db.exec(migration);
-  await db.exec(migration);
+  for (const file of ['20261223_owner_account_admin.sql', '20261223_owner_managed_accounts.sql']) {
+    const migration = await readFile(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8');
+    await db.exec(migration);
+    await db.exec(migration);
+  }
   const owner = '70000000-0000-4000-8000-000000000001';
   const customer = '70000000-0000-4000-8000-000000000002';
   const otherOwner = '70000000-0000-4000-8000-000000000003';
@@ -72,19 +74,39 @@ test('owner_set_role enforces owner-only access and updates the allowlist', asyn
   }
 });
 
-test('owner_reset_password checks permission, length, target and updates the hash', async () => {
-  const { db, owner, customer, asUser, rpc } = await setup();
+test('owner_reset_password only allows accounts created by the owner', async () => {
+  const { db, owner, customer, otherOwner, asUser, rpc } = await setup();
   try {
+    await db.query("update auth.users set created_at = now() - interval '1 day' where id = $1", [customer]);
+    await db.query("update auth.users set created_at = now() - interval '1 day' where id = $1", [otherOwner]);
+
     await asUser(customer);
     await assert.rejects(() => rpc('owner_reset_password', [owner, 'NewPass123']), /需要店家權限/);
+    await assert.rejects(() => rpc('owner_record_created_account', [customer]), /需要店家權限/);
 
     await asUser(owner);
-    await assert.rejects(() => rpc('owner_reset_password', [customer, 'short']), /密碼至少 8 個字元/);
-    await assert.rejects(() => rpc('owner_reset_password', ['70000000-0000-4000-8000-000000000099', 'NewPass123']), /找不到帳號/);
-    await rpc('owner_reset_password', [customer, 'NewPass123']);
+    // 既有帳號（一天前建立）不能被記錄，也不能被重設密碼
+    await assert.rejects(() => rpc('owner_record_created_account', [customer]), /只能記錄剛建立的帳號/);
+    await assert.rejects(() => rpc('owner_reset_password', [customer, 'NewPass123']), /只能重設店家自己建立的帳號密碼/);
+
+    // 剛建立的帳號：先記錄，之後才能重設密碼
+    const fresh = '70000000-0000-4000-8000-000000000004';
     await db.exec('reset role');
-    const row = (await db.query('select encrypted_password from auth.users where id = $1', [customer])).rows[0];
+    await db.query('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())', [fresh, 'fresh@example.com']);
+    await asUser(owner);
+    await rpc('owner_record_created_account', [fresh]);
+    await assert.rejects(() => rpc('owner_reset_password', [fresh, 'short']), /密碼至少 8 個字元/);
+    await assert.rejects(() => rpc('owner_reset_password', ['70000000-0000-4000-8000-000000000099', 'NewPass123']), /只能重設店家自己建立的帳號密碼/);
+    await rpc('owner_reset_password', [fresh, 'NewPass123']);
+    await db.exec('reset role');
+    const row = (await db.query('select encrypted_password from auth.users where id = $1', [fresh])).rows[0];
     assert.equal(row.encrypted_password, 'hash:NewPass123');
+
+    // 帳號清單標記 ownerCreated
+    await asUser(owner);
+    const list = await rpc('owner_accounts', [null, null, 0, 50]);
+    assert.equal(list.items.find(item => item.id === fresh).ownerCreated, true);
+    assert.equal(list.items.find(item => item.id === customer).ownerCreated, false);
   } finally {
     await db.close();
   }

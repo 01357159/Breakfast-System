@@ -771,7 +771,8 @@ begin
     select u.id, u.email, u.created_at, u.email_confirmed_at,
       private.role_for_user(u.id) as role,
       array(select distinct i.provider::text from auth.identities i
-        where i.user_id = u.id order by i.provider::text) as providers
+        where i.user_id = u.id order by i.provider::text) as providers,
+      exists(select 1 from private.owner_created_accounts m where m.user_id = u.id) as owner_created
     from auth.users u
   ), filtered as (
     select * from accounts
@@ -785,7 +786,8 @@ begin
     'total', (select count(*) from filtered),
     'items', coalesce((select jsonb_agg(jsonb_build_object(
       'id', id, 'email', email, 'role', role, 'providers', providers,
-      'createdAt', created_at, 'emailConfirmed', email_confirmed_at is not null
+      'createdAt', created_at, 'emailConfirmed', email_confirmed_at is not null,
+      'ownerCreated', owner_created
     ) order by created_at desc nulls last, id) from page), '[]'::jsonb)
   ) into result;
   return result;
@@ -794,6 +796,28 @@ $$;
 
 create or replace function public.account_role() returns text
 language sql stable security invoker set search_path = '' as $$ select private.account_role(); $$;
+
+create table if not exists private.owner_created_accounts (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  created_by uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table private.owner_created_accounts enable row level security;
+revoke all on private.owner_created_accounts from public, anon, authenticated;
+
+create or replace function private.owner_record_created_account(p_user_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not private.is_owner() then raise exception '需要店家權限'; end if;
+  if not exists(select 1 from auth.users where id = p_user_id
+    and created_at > now() - interval '15 minutes') then
+    raise exception '只能記錄剛建立的帳號';
+  end if;
+  insert into private.owner_created_accounts(user_id, created_by)
+  values (p_user_id, auth.uid())
+  on conflict (user_id) do nothing;
+end;
+$$;
 
 create or replace function private.owner_set_role(p_user_id uuid, p_role text)
 returns text
@@ -827,6 +851,9 @@ returns text
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if not private.is_owner() then raise exception '需要店家權限'; end if;
+  if not exists(select 1 from private.owner_created_accounts where user_id = p_user_id) then
+    raise exception '只能重設店家自己建立的帳號密碼';
+  end if;
   if p_password is null or length(trim(p_password)) < 8 then
     raise exception '密碼至少 8 個字元';
   end if;
@@ -843,6 +870,11 @@ create or replace function public.owner_set_role(p_user_id uuid, p_role text)
 returns text
 language sql security invoker set search_path = '' as $$
   select private.owner_set_role(p_user_id, p_role);
+$$;
+
+create or replace function public.owner_record_created_account(p_user_id uuid) returns void
+language sql security invoker set search_path = '' as $$
+  select private.owner_record_created_account(p_user_id);
 $$;
 
 create or replace function public.owner_reset_password(p_user_id uuid, p_password text)
@@ -863,13 +895,17 @@ $$;
 revoke all on function private.role_for_user(uuid), private.account_role(),
   private.require_customer(), private.owner_accounts(text,text,integer,integer),
   private.owner_set_role(uuid,text), private.owner_reset_password(uuid,text),
+  private.owner_record_created_account(uuid),
   public.account_role(), public.owner_accounts(text,text,integer,integer),
-  public.owner_set_role(uuid,text), public.owner_reset_password(uuid,text)
+  public.owner_set_role(uuid,text), public.owner_reset_password(uuid,text),
+  public.owner_record_created_account(uuid)
   from public, anon, authenticated;
 grant execute on function private.account_role(), public.account_role(),
   private.owner_accounts(text,text,integer,integer), public.owner_accounts(text,text,integer,integer),
   private.owner_set_role(uuid,text), private.owner_reset_password(uuid,text),
-  public.owner_set_role(uuid,text), public.owner_reset_password(uuid,text)
+  private.owner_record_created_account(uuid),
+  public.owner_set_role(uuid,text), public.owner_reset_password(uuid,text),
+  public.owner_record_created_account(uuid)
   to authenticated;
 
 commit;

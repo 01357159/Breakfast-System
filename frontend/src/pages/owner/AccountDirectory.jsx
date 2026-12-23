@@ -62,6 +62,7 @@ export default function AccountDirectory() {
         import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
         form.email, form.password,
       );
+      await rpc('owner_record_created_account', { p_user_id: userId });
       if (form.role === 'owner') await rpc('owner_set_role', { p_user_id: userId, p_role: 'owner' });
     }, form.role === 'owner' ? '已新增店家帳號' : '已新增顧客帳號');
     if (created) setForm({ email: '', password: '', role: 'customer' });
@@ -140,8 +141,8 @@ export default function AccountDirectory() {
                       onClick={() => setRole(account, 'customer')}>設為顧客</button>
                   : <button type="button" disabled={busy}
                       onClick={() => setRole(account, 'owner')}>設為店家</button>}
-                <button type="button" disabled={busy}
-                  onClick={() => { setResetId(account.id); setResetPassword(''); }}>重設密碼</button>
+                {account.ownerCreated && <button type="button" disabled={busy}
+                  onClick={() => { setResetId(account.id); setResetPassword(''); }}>重設密碼</button>}
               </div>
               {resetId === account.id && <form className="account-reset-form" onSubmit={resetSubmit}>
                 <input type="password" autoComplete="new-password" minLength={8} required
