@@ -21,3 +21,14 @@
 .account-directory th, .account-directory td { padding: 10px; border-bottom: 1px solid var(--line); }
 .account-directory th { background: var(--surface-warm); }
 .account-pagination { margin-top: 16px; align-items: center; }
+.account-add-form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.account-add-form label { display: grid; gap: 4px; font-weight: 600; }
+.account-add-form input, .account-reset-form input {
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  background: var(--surface-raised);
+}
+.account-actions, .account-reset-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.account-reset-form { margin-top: 6px; }

@@ -794,6 +794,65 @@ $$;
 
 create or replace function public.account_role() returns text
 language sql stable security invoker set search_path = '' as $$ select private.account_role(); $$;
+
+create or replace function private.owner_set_role(p_user_id uuid, p_role text)
+returns text
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not private.is_owner() then raise exception '需要店家權限'; end if;
+  if not exists(select 1 from auth.users where id = p_user_id) then
+    raise exception '找不到帳號';
+  end if;
+  if p_role is null or p_role not in ('owner','customer') then
+    raise exception '帳號角色無效';
+  end if;
+  if p_role = 'owner' then
+    insert into private.owners(user_id) values (p_user_id) on conflict do nothing;
+    return null;
+  else
+    if p_user_id = auth.uid() then
+      raise exception '不可移除自己的店家權限';
+    end if;
+    if (select count(*) from private.owners) <= 1 then
+      raise exception '至少需保留一位店家帳號';
+    end if;
+    delete from private.owners where user_id = p_user_id;
+    return null;
+  end if;
+end;
+$$;
+
+create or replace function private.owner_reset_password(p_user_id uuid, p_password text)
+returns text
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not private.is_owner() then raise exception '需要店家權限'; end if;
+  if p_password is null or length(trim(p_password)) < 8 then
+    raise exception '密碼至少 8 個字元';
+  end if;
+  update auth.users
+    set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')),
+        updated_at = now()
+    where id = p_user_id;
+  if not found then raise exception '找不到帳號'; end if;
+  return null;
+end;
+$$;
+
+create or replace function public.owner_set_role(p_user_id uuid, p_role text)
+returns text
+language sql security invoker set search_path = '' as $$
+  select private.owner_set_role(p_user_id, p_role);
+$$;
+
+create or replace function public.owner_reset_password(p_user_id uuid, p_password text)
+returns text
+language sql security invoker set search_path = '' as $$
+  select private.owner_reset_password(p_user_id, p_password);
+$$;
+
+create or replace function public.account_role() returns text
+language sql stable security invoker set search_path = '' as $$ select private.account_role(); $$;
 create or replace function public.owner_accounts(
   p_role text default null, p_provider text default null,
   p_offset integer default 0, p_limit integer default 50
@@ -803,10 +862,14 @@ $$;
 
 revoke all on function private.role_for_user(uuid), private.account_role(),
   private.require_customer(), private.owner_accounts(text,text,integer,integer),
-  public.account_role(), public.owner_accounts(text,text,integer,integer)
+  private.owner_set_role(uuid,text), private.owner_reset_password(uuid,text),
+  public.account_role(), public.owner_accounts(text,text,integer,integer),
+  public.owner_set_role(uuid,text), public.owner_reset_password(uuid,text)
   from public, anon, authenticated;
 grant execute on function private.account_role(), public.account_role(),
-  private.owner_accounts(text,text,integer,integer), public.owner_accounts(text,text,integer,integer)
+  private.owner_accounts(text,text,integer,integer), public.owner_accounts(text,text,integer,integer),
+  private.owner_set_role(uuid,text), private.owner_reset_password(uuid,text),
+  public.owner_set_role(uuid,text), public.owner_reset_password(uuid,text)
   to authenticated;
 
 commit;
