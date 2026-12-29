@@ -3,8 +3,8 @@
 - 專案名稱：北寧路早餐店系統（Breakfast Ordering & Management System）
 - 撰寫日期：2026/11/18
 - 發展者：林澤曦、黃騰慶、黃顔富、莊全桔、林顥軒
-- 文件版本：1.4
-- 對應需求文件：[軟體需求文件 (SRD) v0.5](https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA)
+- 文件版本：1.5
+- 對應需求文件：[軟體需求文件 (SRD) v0.7](https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA)
 - 程式碼倉庫：[github.com/01357159/Breakfast-System](https://github.com/01357159/Breakfast-System)
 
 ---
@@ -20,6 +20,7 @@
 | 1.2 | 依 SDD 修訂規格書更新：對齊 get_menu／save_menu 與 making／cancelled 狀態、統一價格計算敘述、補第 8 章節次編號與目錄錨點、更新 wireframe 說明；對齊 SRD 0.4 | 2026/12/18 |
 | 1.3 | 對齊 SRD 0.4：補顧客端延伸功能（MEN-08～MEN-14、STA-03～STA-06、REV-03～REV-04）、新 RPC/資料表/權限矩陣、流程與前端模組、附錄 A 需求追溯 | 2026/12/18 |
 | 1.4 | 針對 12/19–12/22 已提交功能補漏、確認需求→架構→介面→流程→資料一致性、更新 C4 模型向下展開、補失敗回應範例、新增狀態設計、補同時操作/未收到回應流程、標示實作狀態、移除過時文字；依官方 SDD 範本調整表頭、目錄與第 5 章節次（5.1 資料庫 Schema／5.2 檔案結構／5.3 XML / JSON 結構）；附錄 B 增測試案例與執行結果報告 | 2026/12/22 |
+| 1.5 | 1.2–1.5 改以 C4 模型圖呈現：1.2 Context／1.3 Container／1.5 Deployment 改用團隊輸出圖檔，1.4 元件圖改用 GitDiagram 自動產生圖（27 元件、28 連線）；對齊 SRD v0.7 | 2026/12/23 |
 
 ---
 
@@ -60,21 +61,7 @@
 
 ### 1.2 系統關聯圖（C4 Context Diagram）
 
-```mermaid
-flowchart LR
-    customer["👤 顧客<br/>（學生／來店顧客）"]
-    staff["👤 店家老闆／店員"]
-    system["🍳 北寧路早餐店系統<br/>[Software System]"]
-    idp["🔐 身分提供者<br/>Google／Facebook／GitHub（OAuth 2.0）"]
-    notify["🔔 通知服務<br/>（未來擴充）"]
-    pay["💳 第三方金流<br/>（選配）"]
-
-    customer -->|"掃 QR Code、點餐、查訂單狀態"| system
-    staff -->|"登入後台、接單、管理菜單與評論"| system
-    system -->|"驗證身分（OAuth 2.0 + PKCE）"| idp
-    system -.->|"餐點完成通知"| notify
-    system -.->|"線上付款"| pay
-```
+![C4 Context Diagram](https://hackmd.io/_uploads/Syo8hBubQl.png)
 
 **說明**（向下展開至 Container）
 
@@ -83,37 +70,7 @@ flowchart LR
 
 ### 1.3 容器圖（C4 Container Diagram）
 
-```mermaid
-flowchart TB
-    subgraph clients["Client Tier"]
-        phone["顧客手機瀏覽器<br/>Mobile Web"]
-        desk["店家電腦／平板瀏覽器<br/>Desktop Web"]
-    end
-
-    subgraph frontend["Presentation Tier：React SPA（Vite 建置、靜態託管）"]
-        cust["Customer App<br/>/customer/*"]
-        owner["Owner App<br/>/admin/dashboard"]
-    end
-
-    subgraph supa["Supabase Cloud（BaaS）"]
-        auth["Auth<br/>GoTrue＋email／Google／Facebook／GitHub＋PKCE"]
-        rest["PostgREST<br/>/rest/v1/rpc/*"]
-        fn["PostgreSQL Functions<br/>public wrapper → private logic"]
-        db[("PostgreSQL<br/>private schema")]
-        storage[("Storage<br/>menu-images bucket")]
-    end
-
-    phone --> cust
-    desk --> owner
-    cust -->|"HTTPS / JSON"| rest
-    owner -->|"HTTPS / JSON"| rest
-    cust -->|"OAuth 2.0 + PKCE"| auth
-    owner -->|"OAuth 2.0 + PKCE"| auth
-    rest --> fn
-    fn --> db
-    owner -->|"上傳／刪除圖片"| storage
-    cust -->|"讀取公開圖片 URL"| storage
-```
+![C4 Container Diagram](https://hackmd.io/_uploads/B14vhrdZXl.png)
 
 | 容器 | 技術 | 職責 |
 | --- | --- | --- |
@@ -132,82 +89,9 @@ flowchart TB
 
 ### 1.4 元件圖（Component Diagram）
 
-```mermaid
-flowchart LR
-    subgraph customer["Customer App（顧客端）"]
-        ordersCtx["CustomerOrderProvider／useCustomerOrders"]
-        home["Home<br/>取餐方式／桌號"]
-        menu["Menu<br/>菜單／購物車／訂單狀態"]
-        cart["CartModal<br/>數量／取餐時段"]
-        reviews["ReviewBoard / ReviewForm"]
-    end
+![C4 元件圖（GitDiagram）](https://hackmd.io/_uploads/SyIreI_WQl.png)
 
-    subgraph owner["Owner App（店家端）"]
-        gate["OwnerApp<br/>權限閘門"]
-        dashboard["Dashboard<br/>月度報表／今日營收"]
-        orders["Order<br/>訂單列表／批次操作／列印提示"]
-        pos["POS 收款頁<br/>posKeypad／找零"]
-        menuAdmin["Menu<br/>餐點／套餐／optionGroups"]
-        qr["QrCodes<br/>前端產生／列印／下載"]
-        accounts["帳號管理分頁<br/>owner_accounts"]
-        reply["ReviewBoard（owner）"]
-    end
-
-    subgraph shared["Shared Frontend Modules"]
-        authp["AuthProvider / useAuth"]
-        ordersvc["orderService"]
-        pickupsvc["pickupService"]
-        menusvc["menuService"]
-        guest["guestCheckout"]
-        batch["batchOrderStatus"]
-        report["statisticsReport"]
-        qrhist["qrHistory"]
-        types["orderTypes（formatOrderNo）／menuData／menuOptions"]
-        supa["lib/supabase（rpc）"]
-    end
-
-    subgraph be["Supabase Backend（向下展開至 6.3）"]
-        rest["PostgREST<br/>/rest/v1/rpc/*"]
-        rpc["public RPC Wrappers<br/>SECURITY INVOKER＋GRANT"]
-        logic["private PL/pgSQL Functions<br/>SECURITY DEFINER＋is_owner／require_customer"]
-        tbl[("private 資料表<br/>orders／reviews／replies／owners／menu_document／likes／daily_type_counters")]
-        st[("Storage<br/>menu-images")]
-    end
-
-    home --> authp
-    home --> ordersCtx
-    menu --> ordersCtx
-    ordersCtx --> ordersvc
-    menu --> cart
-    menu --> ordersvc
-    menu --> pickupsvc
-    menu --> menusvc
-    menu --> types
-    reviews --> ordersvc
-    reviews --> authp
-    gate --> authp
-    dashboard --> report
-    orders --> ordersvc
-    orders --> batch
-    orders --> pos
-    menuAdmin --> types
-    qr --> qrhist
-    qrhist --> types
-    accounts --> supa
-    reply --> authp
-    ordersvc --> guest
-    ordersvc --> supa
-    pickupsvc --> supa
-    menusvc --> supa
-    reviews --> supa
-    reply --> supa
-    report --> supa
-    supa --> rest
-    rest --> rpc
-    rpc --> logic
-    logic --> tbl
-    menusvc --> st
-```
+> 圖由 GitDiagram 依 GitHub 倉庫程式自動產生（2026/12/23 重新產生，27 個元件、28 條連線）：https://gitdiagram.com/01357159/breakfast-system
 
 **元件職責**
 
@@ -222,18 +106,7 @@ flowchart LR
 
 ### 1.5 部署架構
 
-```mermaid
-flowchart LR
-    user["使用者瀏覽器<br/>Edge / Chrome / Safari"]
-    host["Vercel（靜態託管）"]
-    supa["Supabase Cloud<br/>Auth + PostgREST + PostgreSQL"]
-    cdn["Supabase Storage CDN<br/>menu-images"]
-
-    user -->|"HTTPS 取得 HTML/JS/CSS"| host
-    user -->|"HTTPS / JSON RPC"| supa
-    user -->|"HTTPS 讀取圖片"| cdn
-    supa --> cdn
-```
+![C4 Deployment Diagram](https://hackmd.io/_uploads/BycDhH_bmx.png)
 
 - **前端**：`npm run build` 產生 `dist/`，部署到靜態託管。所有路由由 React Router 處理，主機需設定 SPA fallback（將未知路徑導回 `index.html`）。
 - **後端**：Supabase 雲端服務，包含 Auth、PostgREST、PostgreSQL 與 Storage；不需要自架 API 伺服器。
@@ -1133,7 +1006,7 @@ erDiagram
 | `pickup_type` | text | not null，`asap`／`scheduled` | 盡快或預約 |
 | `pickup_ref` | text | 長度 1–20，可空 | 外帶取餐識別 |
 | `items` | jsonb | not null | 品項快照陣列，含 `id`、`name`、`price`、`qty`、`subtotal` 與單品備註 `note`（≤50 字） |
-| `total` | numeric | not null，`>= 0` | 後端依品項重新計算 |
+| `total` | numeric | not null，`>= 0` | 目前依前端傳入 `price`（0–10000）計算；伺服端依菜單重算列為後續強化（見 8.6） |
 | `status` | text | not null，`pending`／`accepted`／`making`／`completed`／`rejected`／`cancelled` | 訂單狀態（`cancelled` 為顧客取消，與店家婉拒 `rejected` 分開） |
 | `created_at` | timestamptz | not null，預設 `now()` | 建立時間 |
 | `mode` | text | 遷移新增，`DINE_IN`／`TAKEOUT` | 新訂單模型 |
@@ -1446,6 +1319,7 @@ Breakfast_System/
 
 ```mermaid
 classDiagram
+    direction TB
     class App {
         +Routes routes
     }
@@ -1986,7 +1860,7 @@ npm test         # Node Test Runner + PGlite
 
 - **狀態**：已實作（輪詢）
 - **議題內容（Issue）**：店家後台與顧客訂單頁需要在狀態變更後 5 秒內更新，應該使用 HTTP 輪詢、Server-Sent Events（SSE）或 WebSocket／Supabase Realtime？
-- **背景（Context）**：早餐店尖峰時段訂單變動頻繁，但同時在線的店家通常只有 1–3 人；團隊希望先降低實作與維運複雜度，且 SRD NF-06 只要求 5 秒內同步。
+- **背景（Context）**：早餐店尖峰時段訂單變動頻繁，但同時在線的店家通常只有 1–3 人；團隊希望先降低實作與維運複雜度，且 SRD NF-06 要求 10 秒內同步（5 秒輪詢＋網路延遲）。
 - **考量方案（Alternatives）**：
   1. HTTP 輪詢：前端每 5 秒呼叫 `owner_orders`／`guest_order`。
   2. SSE：伺服器保持長連線，狀態變更時推送。
@@ -2219,7 +2093,7 @@ npm test         # Node Test Runner + PGlite
 | NF-03 保留 2 個月 | 5.1.6 | Supabase 備份與資料保留策略 | 部分驗證（備份未演練） |
 | NF-04 不遺失資料 | 5.1.6、2.2 | 交易式 RPC、冪等收據 | 已實作 |
 | NF-05 購物車 100 項 | 2.2 | `p_items` 長度 1–100 | 已實作 |
-| NF-06 5 秒內同步 | 3.1、8.1 | 訂單狀態 5 秒輪詢 | 已實作 |
+| NF-06 10 秒內同步 | 3.1、8.1 | 訂單狀態 5 秒輪詢 | 已實作 |
 | 其他：LINE 通知、實體印表機、真實金流 | 2.7、8.11 | 外部介面預留 | 已決定但尚未實作 |
 
 ---
@@ -2250,4 +2124,4 @@ npm test         # Node Test Runner + PGlite
 - `npm test`：33 個測試檔，156 項通過，0 失敗，0 跳過。
 - `npm run lint`（`eslint .`）：exit code 0，無錯誤、無警告。
 - `npm run build`：Vite 8.3.4 成功建置，轉換 171 個模組。
-- 手動／Lighthouse（2026-12-19，線上站三頁）：a11y 1.0、Best Practices 1.0、SEO 1.0；手機 390px 與桌機 1000／1440／1920 手動實測無破版；毀損 `localStorage` 收據時 ErrorBoundary 顯示自救引導（手動案例見本附錄 B-3 與 TD 2.3）。
+- 手動／Lighthouse（2026-12-19，線上站三頁）：a11y 1.0、Best Practices 1.0、SEO 1.0；手機 390px 與桌機 1000／1440／1920 手動實測無破版；毀損 `localStorage` 收據時 ErrorBoundary 顯示自救引導（手動案例見 TD 2.3）。
