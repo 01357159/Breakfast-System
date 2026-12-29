@@ -20,7 +20,7 @@
 | Trello 看板 | https://trello.com/b/Gvwtalu9 |
 | Miro 使用者故事地圖 | https://miro.com/app/board/uXjVEcAb1EM=/?share_link_id=466617672015 |
 | Figma wireframe | https://www.figma.com/design/LtdWjV2d2g7eblxAHWpMti/%E5%8C%97%E5%AF%A7%E8%B7%AF%E6%97%A9%E9%A4%90%E5%BA%97%E7%B3%BB%E7%B5%B1-wireframe?node-id=0-1&t=OwRPUeQaQsOmvWRx-0 |
-| 展示影片 | demo1 https://youtu.be/_iqhfs_sUUQ ／ demo2 https://youtu.be/5OtaLuG7vjY ／ demo3 https://youtu.be/CxDgZRK2Q5Y |
+| 展示影片 | demo1 https://youtu.be/_iqhfs_sUUQ ／ demo2 https://youtu.be/5OtaLuG7vjY ／ demo3 https://youtu.be/20yBmMmaZPs |
 
 > SRD／SDD／TD 的 PDF 已於 2026-12-29 由本地最新 `.md`（內容比 HackMD 線上版新）重新輸出（SRD 19 頁、SDD 79 頁、TD 11 頁），檔名：`軟體需求文件(SRD).pdf`、`軟體設計文件(SDD).pdf`、`軟體測試文件(TD).pdf`；雲端同步放在 [文件總覽](https://is.gd/breakfastdocs)。
 
@@ -223,7 +223,7 @@ npm run preview
 | 5 | 專案管理（Trello） | https://trello.com/b/Gvwtalu9 | 已完成，權限已開 |
 | 6 | 程式碼庫（GitHub） | https://github.com/01357159/Breakfast-System | 已完成 |
 | 7 | 上線網址 | https://breakfast-system-red.vercel.app/ | 已完成 |
-| 8 | 展示影片（Iteration 1／2／3） | demo1 https://youtu.be/_iqhfs_sUUQ ／ demo2 https://youtu.be/5OtaLuG7vjY ／ demo3 https://youtu.be/CxDgZRK2Q5Y（另見 [文件總覽](https://is.gd/breakfastdocs) 的 Demo 影片） | 已完成 |
+| 8 | 展示影片（Iteration 1／2／3） | demo1 https://youtu.be/_iqhfs_sUUQ ／ demo2 https://youtu.be/5OtaLuG7vjY ／ demo3 https://youtu.be/20yBmMmaZPs（另見 [文件總覽](https://is.gd/breakfastdocs) 的 Demo 影片） | 已完成 |
 | 9 | README | 本檔案（根目錄）+ `frontend/README.md` + `supabase/README.md` | 已完成 |
 
 > 對應公告六大項：SRD／SDD／TD 文件＋PDF、Miro、Trello、GitHub、部署網址、展示影片，以及 README 總覽；三份文件與 PDF 已齊備。
