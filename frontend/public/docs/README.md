@@ -19,7 +19,7 @@
 | 文件總覽（PDF／簡報／Demo） | https://is.gd/breakfastdocs （`https://breakfast-system-red.vercel.app/docs/`） |
 | Trello 看板 | https://trello.com/b/Gvwtalu9 |
 | Miro 使用者故事地圖 | https://miro.com/app/board/uXjVEcAb1EM=/?share_link_id=466617672015 |
-| Figma wireframe | https://www.figma.com/design/LtdWjV2d2g7eblxAHWpMti/%25E5%258C%2597%25E5%25AF%25A7%25E8%25B7%25AF%25E6%2597%25A9%25E9%25A4%2590%25E5%25BA%2597%25E7%25B3%25BB%25E7%25B5%25B1-wireframe?node-id=0-1&t=OwRPUeQaQsOmvWRx-0 |
+| Figma wireframe | https://www.figma.com/design/LtdWjV2d2g7eblxAHWpMti/%E5%8C%97%E5%AF%A7%E8%B7%AF%E6%97%A9%E9%A4%90%E5%BA%97%E7%B3%BB%E7%B5%B1-wireframe?node-id=0-1&t=OwRPUeQaQsOmvWRx-0 |
 | 展示影片 | demo1 https://youtu.be/_iqhfs_sUUQ ／ demo2 https://youtu.be/5OtaLuG7vjY ／ demo3 https://youtu.be/CxDgZRK2Q5Y |
 
 > SRD／SDD／TD 的 PDF 已於 2026-12-29 由本地最新 `.md`（內容比 HackMD 線上版新）重新輸出（SRD 19 頁、SDD 79 頁、TD 11 頁），檔名：`軟體需求文件(SRD).pdf`、`軟體設計文件(SDD).pdf`、`軟體測試文件(TD).pdf`；雲端同步放在 [文件總覽](https://is.gd/breakfastdocs)。
@@ -84,9 +84,9 @@ Breakfast_System/
 │   ├── schema.sql          # 全新安裝用完整 schema／函式／RLS／Storage policy
 │   ├── migrations/         # 16 支增量 SQL（create or replace / if not exists，可重複套用）
 │   └── README.md           # 部署與維運說明
-├── 軟體需求文件(SRD).md      # v0.5
-├── 軟體設計文件(SDD).md      # v1.4
-├── 軟體測試文件(TD).md      # 測試案例與需求追溯
+├── 軟體需求文件(SRD).md      # v0.7
+├── 軟體設計文件(SDD).md      # v1.5
+├── 軟體測試文件(TD).md      # v0.5（測試案例與需求追溯）
 ├── docs/order-integration.md # TC-API-01～12 的分環境驗證結果
 ├── 專題成果報告_PPT大綱.md   # 11 頁簡報大綱
 ├── 專題成果報告.pptx
@@ -159,7 +159,7 @@ npm run preview
 | 建置檢查 | `npm run build`（Vite） | 成功產出 `dist/` |
 | PR 前三大指令 | 每位組員合併前跑 `npm test`／`npm run lint`／`npm run build`，貼指令結尾於 PR | `團隊分工.md` 分流原則 |
 | 分支與審查 | `main` 為穩定版、feature 分支開發；同一時間不兩人改同一檔；`OwnerApp.jsx` 由整合者協調順序 | commit 紀錄（目前 66 筆） |
-| 規格驅動 | SRD v0.5／SDD v1.4 與程式現況同步；設計議題、需求追溯表記錄取捨 | SDD 第 8 章、附錄 A/B |
+| 規格驅動 | SRD v0.7／SDD v1.5 與程式現況同步；設計議題、需求追溯表記錄取捨 | SDD 第 8 章、附錄 A/B |
 | 備份與資料保留 | 每月人工匯出 CSV 或 `pg_dump`（NF-03／NF-04，至少 2 個月）；正式環境建議啟用 PITR | `supabase/README.md` 備份章節 |
 
 ### 系統品質
@@ -181,14 +181,14 @@ npm run preview
 
 本專案實際採用**多代理協作流程**，由 butler 總管家統籌，依角色拆分工作，不是所有人套用同一句通用說法：
 
-1. **需求拆解與規格驅動**：butler 將公告需求拆成可執行的規格；以 SRD v0.5／SDD v1.4／`前端客戶端優化規格書.md` 做為限制與驗收依據，明確「哪些要做、哪些不能改」。
+1. **需求拆解與規格驅動**：butler 將公告需求拆成可執行的規格；以 SRD v0.7／SDD v1.5／`前端客戶端優化規格書.md` 做為限制與驗收依據，明確「哪些要做、哪些不能改」。
 2. **角色分工、平行實作**：orch 拆工排順序；coder 寫程式；helper 處理環境、指令、檔案與驗證；archivist 管 Obsidian／筆記索引；reviewer 獨立審查。子代理平行處理不同檔案，避免撞檔（例如 `OwnerApp.jsx` 由單一整合者協調）。
 3. **嚴格審查與逐項修正**：reviewer 對程式碼／文件／研究結論做唯讀審查，列出 Bug、安全、效能與規格落差；butler 依報告逐項派工修正，再送回 reviewer 複審。
 4. **驗證後才交付**：每輪修改都跑 `npm test`／`npm run lint`／`npm run build`，全綠才 commit／push；push `main` 觸發 Vercel 自動部署後再實測頁面。
 5. **迭代 loop**：「規格 → 子代理實作 → reviewer 審查 → 修正 → 三項指令驗證 → commit/push → 文件同步（README／SDD／HackMD）→ 下一輪」，反覆收斂到公告要求的六大項成果。
 6. **安全與備份紀律**：不刪除或覆蓋既有檔案；需 backup 時先備份為 `檔名.bak-YYYYMMDD` 再寫入；密鑰／service_role 不進檔案也不進回報；git 寫入操作（commit／push 等）需明確授權才執行；跨會話異動記入共用 memory 工作紀錄。
 
-> 具體產出例子：同一輪內完成暖色主題與響應式版面、a11y／SEO 修正、Modal Esc／role、ErrorBoundary、空購物車與收據自救（`978b794`、`4f763c2`、`82a298a` 等 commit），並同步更新 SDD v1.4、README、PPT。
+> 具體產出例子：同一輪內完成暖色主題與響應式版面、a11y／SEO 修正、Modal Esc／role、ErrorBoundary、空購物車與收據自救（`978b794`、`4f763c2`、`82a298a` 等 commit），並同步更新 SDD v1.5、README、PPT。
 
 ---
 
@@ -199,13 +199,13 @@ npm run preview
 - **視覺與響應式**：暖色早餐主題；顧客首頁／菜單／評價桌機寬版；訂單狀態彈窗放大與響應式。
 - **a11y／SEO 修正**：main landmark、meta description、`robots.txt`、`<html lang="zh-Hant">`、icon aria-label、review summary 按鈕以內容取得可達名稱。
 - **品質收尾**：Modal Esc／`role`、ErrorBoundary、空購物車提示、收據毀損自救、再點覆蓋確認。
-- **文件與簡報**：SDD v1.4、SRD v0.5、TD v0.3、README／`.env.example`／`supabase/README.md`、PPT 大綱與 `.pptx` 更新。
+- **文件與簡報**：SDD v1.5、SRD v0.7、TD v0.5、README／`.env.example`／`supabase/README.md`、PPT 大綱與 `.pptx` 更新。
 - **測試**：新增連線提示、讀取失敗處理與訂單整合測試。2026/12/23 共 156 項通過。
 - **本輪新增功能**：每日簡單單號、後台列印單、POS 收款頁、菜單客製化選項、QR Code 產生器、隱藏後台入口、手機菜單頁排版修正、店家批次操作、月度統計、店家套餐編輯、QR 圖像產生。
 
 ### 已知待辦（尚未完成）
 
-- **Supabase Owner 設定**：Authentication → URL Configuration 由組織 Owner（`rayhanvin5@gmail.com`）設定 Site URL／Redirect URLs（`https://breakfast-system-red.vercel.app/**`），目前一般 Developer 無法改，為線上 Google 登入 blocker；`private.owners` 白名單已含 `01357159l@gmail.com`（另有 ericlin1010、raybelajarr、twjovan）。
+- **Supabase Owner 設定**：`private.owners` 白名單已含 `01357159l@gmail.com`（另有 ericlin1010、raybelajarr、twjovan）；線上 Google 登入後台已於 Demo 影片驗證可正常使用。
 - **舊檔清理**：`pages/owner1/*` 舊假登入檔案尚未刪除（目前 `/admin`、`/admin/login` 等 `/admin/*` 已一律導向 `/admin/dashboard`，改走正式 Google 登入 gate）。
 - **後端強化**：建立及修改訂單時，後端仍依前端傳入的單價計算總額。後續應依菜單及加價選項核定單價，並檢查尖峰佇列的同時操作。
 - **非功能需求驗證**：NF-01 同時約 150 人壓力測試尚未驗證；NF-03／NF-04 在 Supabase 免費方案無自動備份，需人工定期備份並記錄日期；`private._bak_20261217_*` 備份表待確認移除。
@@ -232,7 +232,7 @@ npm run preview
 
 ## ⚠️ 已知限制與後續改善
 
-- 線上 Google 登入需 Supabase 組織 Owner 設定 Site URL／Redirect URLs；`private.owners` 白名單已含 `01357159l@gmail.com`（另有 ericlin1010、raybelajarr、twjovan），目前設定仍為線上 demo blocker。
+- 線上 Google 登入後台已於正式環境與 Demo 影片驗證可用；`private.owners` 白名單已含 `01357159l@gmail.com`（另有 ericlin1010、raybelajarr、twjovan）。
 - `/admin/*` 已一律導向 `/admin/dashboard` 正式 Google 登入 gate；`pages/owner1/*` 舊假登入檔案尚未刪除，待清理。
 - 月度統計（MAN-03）、店家套餐建立／編輯（MAN-04）、QR 圖像產生／桌號管理（MAN-06）與店家批次操作皆已實作。
 - `submit_guest_order` 與 `update_guest_order` 會檢查價格範圍，但尚未依伺服器菜單重新定價。修改訂單需要原下單裝置保存的收據。
