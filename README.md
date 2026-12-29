@@ -2,7 +2,7 @@
 
 校園周邊早餐店的輕量級點餐與營運管理系統：顧客掃 QR Code 內用／外帶點餐，店家在後台即時接單、更新狀態與管理菜單。前端採 React 19 + Vite，後端用 Supabase（PostgreSQL／RPC／RLS／Storage），部署於 Vercel。
 
-> 本檔案是**專案層級總覽**；前端操作細節見 [`frontend/README.md`](frontend/README.md)，資料庫 schema／migrations／備份見 [`supabase/README.md`](supabase/README.md)。文件以 2026-12-22 的程式與線上現況為準。
+> 本檔案是**專案層級總覽**；前端操作細節見 [`frontend/README.md`](frontend/README.md)，資料庫 schema／migrations／備份見 [`supabase/README.md`](supabase/README.md)。文件以 2026-12-29 的程式與線上現況為準。
 
 ---
 
@@ -13,15 +13,16 @@
 | GitHub 程式碼庫 | https://github.com/01357159/Breakfast-System |
 | GitDiagram 系統架構圖 | https://gitdiagram.com/01357159/breakfast-system |
 | 部署網址（上線系統） | https://breakfast-system-red.vercel.app/ |
-| 需求文件 SRD v0.5（HackMD） | https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA |
-| 設計文件 SDD v1.4（HackMD） | https://hackmd.io/zCZYVUxKRk2HwyGCP4ZFIg |
-| 測試文件 TD | [專案測試文件](軟體測試文件(TD).md)／[訂單整合測試](docs/order-integration.md)／[HackMD](https://hackmd.io/nDZSqYxBR2mpkpYyg6Rm7g) |
+| 需求文件 SRD v0.7（HackMD） | https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA |
+| 設計文件 SDD v1.5（HackMD） | https://hackmd.io/zCZYVUxKRk2HwyGCP4ZFIg |
+| 測試文件 TD v0.4 | [專案測試文件](軟體測試文件(TD).md)／[訂單整合測試](docs/order-integration.md)／[HackMD](https://hackmd.io/nDZSqYxBR2mpkpYyg6Rm7g) |
+| 文件總覽（PDF／簡報／Demo） | https://is.gd/breakfastdocs （`https://breakfast-system-red.vercel.app/docs/`） |
 | Trello 看板 | https://trello.com/b/Gvwtalu9 |
 | Miro 使用者故事地圖 | https://miro.com/app/board/uXjVEcAb1EM=/?share_link_id=466617672015 |
 | Figma wireframe | https://www.figma.com/design/LtdWjV2d2g7eblxAHWpMti/%25E5%258C%2597%25E5%25AF%25A7%25E8%25B7%25AF%25E6%2597%25A9%25E9%25A4%2590%25E5%25BA%2597%25E7%25B3%25BB%25E7%25B5%25B1-wireframe?node-id=0-1&t=OwRPUeQaQsOmvWRx-0 |
-| 展示影片 | demo1 https://youtu.be/_iqhfs_sUUQ ／ demo2 https://youtu.be/5OtaLuG7vjY |
+| 展示影片 | demo1 https://youtu.be/_iqhfs_sUUQ ／ demo2 https://youtu.be/5OtaLuG7vjY ／ demo3 https://youtu.be/CxDgZRK2Q5Y |
 
-> SRD／SDD／TD 的 PDF 檔名：`軟體需求文件(SRD).pdf`、`軟體設計文件(SDD).pdf`、`軟體測試文件(TD).pdf`，三份 PDF 都已輸出可下載（TD 已不是待補）。
+> SRD／SDD／TD 的 PDF 已於 2026-12-29 由 HackMD 線上版重新輸出（SRD 19 頁、SDD 76 頁、TD 11 頁），檔名：`軟體需求文件(SRD).pdf`、`軟體設計文件(SDD).pdf`、`軟體測試文件(TD).pdf`；雲端同步放在 [文件總覽](https://is.gd/breakfastdocs)。
 
 ---
 
@@ -215,14 +216,14 @@ npm run preview
 
 | # | 繳交項目 | 內容／連結 | 狀態 |
 |---|---------|-----------|------|
-| 1 | 軟體需求文件 SRD | `軟體需求文件(SRD).md`／[HackMD v0.5](https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA)／`軟體需求文件(SRD).pdf` | 已輸出 PDF（12/19 舊版，待重出） |
-| 2 | 軟體設計文件 SDD | `軟體設計文件(SDD).md`／[HackMD v1.4](https://hackmd.io/zCZYVUxKRk2HwyGCP4ZFIg)／`軟體設計文件(SDD).pdf` | 已輸出 PDF（12/19 舊版，待重出） |
-| 3 | 軟體測試文件 TD | `軟體測試文件(TD).md`／[HackMD](https://hackmd.io/nDZSqYxBR2mpkpYyg6Rm7g)／`軟體測試文件(TD).pdf` | 已輸出 PDF（12/19 舊版，待重出） |
+| 1 | 軟體需求文件 SRD | [HackMD v0.7](https://hackmd.io/Gl7Z_V16RlenLNzEcprtvA)／`軟體需求文件(SRD).pdf`（19 頁） | 已完成（PDF 2026-12-29 更新） |
+| 2 | 軟體設計文件 SDD | [HackMD v1.5](https://hackmd.io/zCZYVUxKRk2HwyGCP4ZFIg)／`軟體設計文件(SDD).pdf`（76 頁） | 已完成（PDF 2026-12-29 更新，含 Mermaid 圖） |
+| 3 | 軟體測試文件 TD | [HackMD v0.4](https://hackmd.io/nDZSqYxBR2mpkpYyg6Rm7g)／`軟體測試文件(TD).pdf`（11 頁） | 已完成（PDF 2026-12-29 更新） |
 | 4 | 使用者故事地圖（Miro） | https://miro.com/app/board/uXjVEcAb1EM=/?share_link_id=466617672015 | 已完成，權限已開 |
 | 5 | 專案管理（Trello） | https://trello.com/b/Gvwtalu9 | 已完成，權限已開 |
 | 6 | 程式碼庫（GitHub） | https://github.com/01357159/Breakfast-System | 已完成 |
 | 7 | 上線網址 | https://breakfast-system-red.vercel.app/ | 已完成 |
-| 8 | 展示影片 | demo1 https://youtu.be/_iqhfs_sUUQ ／ demo2 https://youtu.be/5OtaLuG7vjY | 已完成 |
+| 8 | 展示影片（Iteration 1／2／3） | demo1 https://youtu.be/_iqhfs_sUUQ ／ demo2 https://youtu.be/5OtaLuG7vjY ／ demo3 https://youtu.be/CxDgZRK2Q5Y（另見 [文件總覽](https://is.gd/breakfastdocs) 的 Demo 影片） | 已完成 |
 | 9 | README | 本檔案（根目錄）+ `frontend/README.md` + `supabase/README.md` | 已完成 |
 
 > 對應公告六大項：SRD／SDD／TD 文件＋PDF、Miro、Trello、GitHub、部署網址、展示影片，以及 README 總覽；三份文件與 PDF 已齊備。
